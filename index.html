@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f2">
+  <meta name="description" content="Dein gemeinsamer Alltag an einem Ort.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Zusammen – Mein Alltag</title>
+  <style>
+    :root{--bg:#f5f5f2;--paper:#fff;--ink:#20231f;--muted:#777d75;--line:#e7e9e3;--accent:#496b58;--soft:#eaf0eb;--radius:20px}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+    button,input,textarea,select{font:inherit} button{cursor:pointer}
+    .app{max-width:760px;margin:auto;min-height:100vh;padding:env(safe-area-inset-top) 16px 100px}
+    header{padding:24px 4px 18px;display:flex;align-items:center;justify-content:space-between}
+    .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+    h1{font-size:28px;letter-spacing:-.8px;margin:3px 0 0}
+    .avatar{width:42px;height:42px;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--accent);font-weight:750}
+    .welcome{background:var(--accent);color:white;padding:20px;border-radius:24px;margin:4px 0 22px}
+    .welcome p{margin:5px 0 0;color:#e3ebe5;font-size:14px}
+    .welcome strong{font-size:20px}
+    .section-head{display:flex;justify-content:space-between;align-items:center;margin:24px 2px 12px}
+    h2{font-size:18px;margin:0;letter-spacing:-.3px}.muted{color:var(--muted);font-size:13px}
+    .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+    .tile{border:1px solid var(--line);background:var(--paper);border-radius:18px;padding:16px;text-align:left;min-height:118px;color:var(--ink)}
+    .tile .ico{font-size:23px;display:block;margin-bottom:12px}.tile b{display:block;font-size:15px}.tile small{color:var(--muted)}
+    .panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:12px}
+    .item{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--line)}
+    .item:last-child{border:0}.item span.txt{flex:1}.done{text-decoration:line-through;color:#9a9f98}
+    .check{width:22px;height:22px;accent-color:var(--accent)}
+    .addrow{display:flex;gap:8px;margin-top:12px}.addrow input{min-width:0;flex:1}
+    input,textarea,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;color:var(--ink);outline:none}
+    input:focus,textarea:focus{border-color:var(--accent)}
+    .primary{border:0;background:var(--accent);color:white;border-radius:12px;padding:12px 16px;font-weight:650}
+    .secondary{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 13px;color:var(--ink)}
+    .nav{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5;backdrop-filter:blur(12px)}
+    .navinner{width:min(760px,100%);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+    .nav button{border:0;background:transparent;color:var(--muted);font-size:11px;padding:7px 2px;border-radius:12px}
+    .nav button strong{display:block;font-size:20px;font-weight:500;margin-bottom:2px}
+    .nav button.active{color:var(--accent);background:var(--soft);font-weight:700}
+    .page{display:none}.page.active{display:block}
+    .empty{color:var(--muted);font-size:14px;padding:15px 0}
+    .recipe{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:13px 0}
+    .recipe{border:0}.recipe-block{border-bottom:1px solid var(--line);padding-bottom:4px}.recipe-block:last-child{border:0}.recipe-block ul{padding-left:20px;overflow-wrap:anywhere}.recipe-block details{padding-bottom:8px}.recipe-block summary{padding-top:0}.recipe b{display:block}.pill{font-size:11px;color:var(--accent);background:var(--soft);padding:5px 9px;border-radius:20px;white-space:nowrap}
+    .note{white-space:pre-wrap;overflow-wrap:anywhere}
+    .top-actions{display:flex;gap:8px;align-items:center}
+    .hint{font-size:12px;color:var(--muted);margin:14px 2px}
+    .item span.txt,.recipe>div{min-width:0;overflow-wrap:anywhere}.recipe>div{flex:1}
+    summary{color:var(--muted);font-size:14px;cursor:pointer;padding:12px 0 2px}
+    .snack{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:500px;margin:auto;background:var(--ink);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;z-index:6}
+    .snack[hidden],.snack button[hidden]{display:none}.snack{min-height:58px}
+    @media(min-width:600px){.tiles{grid-template-columns:repeat(3,1fr)}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><div class="eyebrow">Euer gemeinsamer Alltag</div><h1 id="pageTitle">Übersicht</h1></div>
+    <div class="avatar" aria-label="Zwei Personen">✦</div>
+  </header>
+
+  <main>
+    <section class="page active" id="home">
+      <div class="welcome"><div class="eyebrow" style="color:#d5e2d8">Schön, dass ihr da seid</div><strong>Alles an einem Ort.</strong><p>Rezepte, Einkäufe, Termine und kleine Aufgaben – gemeinsam organisiert.</p></div>
+      <div class="section-head"><h2>Eure Bereiche</h2><span class="muted">5 Funktionen</span></div>
+      <div class="tiles">
+        <button class="tile" data-go="recipes"><span class="ico">🍲</span><b>Rezepte</b><small>Lieblingsgerichte sammeln</small></button>
+        <button class="tile" data-go="shopping"><span class="ico">🛒</span><b>Einkaufsliste</b><small>Gemeinsam abhaken</small></button>
+        <button class="tile" data-go="tasks"><span class="ico">✓</span><b>Aufgaben</b><small>Was noch zu tun ist</small></button>
+        <button class="tile" data-go="calendar"><span class="ico">🗓️</span><b>Kalender</b><small>Termine im Blick</small></button>
+        <button class="tile" data-go="notes"><span class="ico">📝</span><b>Notizen</b><small>Ideen festhalten</small></button>
+      </div>
+      <div class="section-head"><h2>Als Nächstes</h2><span class="muted" id="todayLabel"></span></div>
+      <div class="panel" id="homeTasks"></div>
+      <div class="section-head"><h2>Gemeinsam nutzen</h2><span class="muted" id="syncStatus" role="status"></span></div>
+      <div class="panel">
+        <form id="loginForm"><input id="email" type="email" autocomplete="username" placeholder="E-Mail" aria-label="E-Mail" required><div style="height:8px"></div><input id="password" type="password" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" required><div class="addrow"><button class="primary">Anmelden</button></div></form>
+        <div id="account" hidden><div class="muted" id="accountName"></div><div class="addrow"><button class="secondary" id="syncNow">Jetzt abgleichen</button><button class="secondary" id="logout">Abmelden</button></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="recipes">
+      <div class="section-head"><h2>Meine Rezepte</h2><span class="muted" id="recipeCount">0 Rezepte</span></div>
+      <div class="panel">
+        <input id="recipeName" placeholder="Name des Rezepts">
+        <div class="addrow"><input id="recipeInfo" placeholder="z. B. 30 Min. · vegetarisch"></div>
+        <div style="height:8px"></div><textarea id="recipeIngredients" rows="5" aria-label="Zutaten" placeholder="Zutaten, eine pro Zeile&#10;z. B. 500 g Nudeln"></textarea>
+        <div class="addrow"><button class="primary" id="addRecipe">Hinzufügen</button></div>
+      </div>
+      <div class="panel" id="recipeList"></div>
+    </section>
+
+    <section class="page" id="shopping">
+      <div class="section-head"><h2>Einkaufsliste</h2><span class="muted" id="shoppingCount"></span></div>
+      <div class="panel"><div class="addrow" style="margin-top:0"><input id="shoppingInput" placeholder="Was braucht ihr?"><button class="primary" id="addShopping">Hinzufügen</button></div><div id="shoppingList"></div></div>
+      <p class="hint">Zutaten könnt ihr direkt aus euren Rezepten übernehmen.</p>
+    </section>
+
+    <section class="page" id="tasks">
+      <div class="section-head"><h2>Aufgaben</h2><span class="muted" id="taskCount"></span></div>
+      <div class="panel"><div class="addrow" style="margin-top:0"><input id="taskInput" placeholder="Neue Aufgabe"><button class="primary" id="addTask">Hinzufügen</button></div><div id="taskList"></div></div>
+    </section>
+
+    <section class="page" id="calendar">
+      <div class="section-head"><h2>Kalender</h2><span class="muted">Termine</span></div>
+      <div class="panel">
+        <label class="muted" for="eventDate">Datum</label><input id="eventDate" type="date">
+        <div style="height:8px"></div><input id="eventName" placeholder="Was steht an?">
+        <div class="addrow"><input id="eventTime" type="time"><button class="primary" id="addEvent">Termin speichern</button></div>
+      </div>
+      <div class="panel" id="eventList"></div>
+      <p class="hint">In dieser ersten Version gibt es noch keine Benachrichtigungen oder Kalender-Synchronisation.</p>
+    </section>
+
+    <section class="page" id="notes">
+      <div class="section-head"><h2>Notizen</h2><span class="muted">Gedanken & Ideen</span></div>
+      <div class="panel"><input id="noteTitle" placeholder="Titel"><div style="height:8px"></div><textarea id="noteBody" rows="4" placeholder="Schreibt eure Notiz ..."></textarea><div class="addrow"><button class="primary" id="addNote">Notiz speichern</button></div></div>
+      <div class="panel" id="noteList"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="nav"><div class="navinner">
+  <button class="active" data-go="home"><strong>⌂</strong>Start</button>
+  <button data-go="recipes"><strong>♨</strong>Rezepte</button>
+  <button data-go="shopping"><strong>🛒</strong>Einkauf</button>
+  <button data-go="tasks"><strong>✓</strong>Aufgaben</button>
+  <button data-go="calendar"><strong>🗓</strong>Kalender</button>
+  <button data-go="notes"><strong>✎</strong>Notizen</button>
+</div></nav>
+
+<div class="snack" id="snack" role="status" hidden><span id="snackText"></span><button class="secondary" id="undo">Rückgängig</button></div>
+
+<script>
+const keys={recipes:'aa_recipes',shopping:'aa_shopping',tasks:'aa_tasks',events:'aa_events',notes:'aa_notes'};
+const data={};
+for(const [k,v] of Object.entries(keys)){try{data[k]=JSON.parse(localStorage.getItem(v)||'[]')}catch{data[k]=[]}}
+// Öffentliche Werte: Der Zugriffsschutz liegt in der Datenbank (supabase-setup.sql).
+const SUPABASE_URL='https://wvnrhhlwliugdqllqeal.supabase.co';
+const SUPABASE_KEY='sb_publishable_ufZH6YxKiQiE2zOZaMUpsA_b3UwMSkK';
+const load=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+const store=(key,v)=>localStorage.setItem(key,JSON.stringify(v));
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+let outbox=load('aa_outbox',{}),session=load('aa_session',null);
+const known={};
+const snapshot=k=>known[k]=new Map(data[k].filter(x=>x.id).map(x=>[x.id,JSON.stringify(x)]));
+for(const k of Object.keys(keys))snapshot(k);
+// Merkt sich jede Änderung in der Warteschlange, bis sie beim Server angekommen ist.
+function save(k){
+ for(const x of data[k]){
+  if(!x.id){x.id=uuid();x.created=Date.now()+Math.random()}
+  if(known[k].get(x.id)!==JSON.stringify(x))outbox[x.id]={kind:k,data:{...x}};
+ }
+ const ids=new Set(data[k].map(x=>x.id));
+ for(const id of known[k].keys())if(!ids.has(id))outbox[id]={kind:k,data:null};
+ snapshot(k);store(keys[k],data[k]);store('aa_outbox',outbox);
+ queueMicrotask(()=>sync());
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const forms={
+ recipes:{button:'addRecipe',fields:['recipeName','recipeInfo','recipeIngredients'],read:()=>{const name=val('recipeName');return name?{name,info:val('recipeInfo'),ingredients:val('recipeIngredients').split('\n').map(z=>z.trim()).filter(Boolean)}:null},fill:x=>{$('recipeName').value=x.name;$('recipeInfo').value=x.info||'';$('recipeIngredients').value=(x.ingredients||[]).join('\n')}},
+ shopping:{button:'addShopping',fields:['shoppingInput'],read:()=>{const text=val('shoppingInput');return text?{text,done:false}:null},fill:x=>{$('shoppingInput').value=x.text}},
+ tasks:{button:'addTask',fields:['taskInput'],read:()=>{const text=val('taskInput');return text?{text,done:false}:null},fill:x=>{$('taskInput').value=x.text}},
+ events:{button:'addEvent',fields:['eventName','eventTime'],read:()=>{const name=val('eventName'),date=val('eventDate');return name&&date?{name,date,time:val('eventTime')}:null},fill:x=>{$('eventName').value=x.name;$('eventDate').value=x.date;$('eventTime').value=x.time||''}},
+ notes:{button:'addNote',fields:['noteTitle','noteBody'],read:()=>{const body=val('noteBody');return body?{title:val('noteTitle'),body}:null},fill:x=>{$('noteTitle').value=x.title||'';$('noteBody').value=x.body}}
+};
+let editing=null,removed=null,snackTimer;
+function val(id){return $(id).value.trim()}
+function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function niceDate(iso){const d=new Date(iso+'T12:00:00');if(isNaN(d))return iso;const o={weekday:'short',day:'numeric',month:'short'};if(d.getFullYear()!==new Date().getFullYear())o.year='numeric';return new Intl.DateTimeFormat('de-DE',o).format(d)}
+function clearForm(k){forms[k].fields.forEach(id=>$(id).value='');if(k==='events')$('eventDate').value=today()}
+function stopEdit(){if(!editing)return;const {k,label}=editing;editing=null;$(forms[k].button).textContent=label;clearForm(k)}
+function submit(k){
+ const item=forms[k].read();if(!item)return;
+ if(editing&&editing.k===k){let i=data[k].findIndex(x=>x.id===editing.id);if(i<0)i=data[k].length;const old=data[k][i]||{};if('done' in old)item.done=old.done;data[k][i]={...item,id:old.id,created:old.created};stopEdit()}
+ else{data[k].push(item);clearForm(k)}
+ save(k);render()
+}
+for(const [k,f] of Object.entries(forms)){
+ $(f.button).onclick=()=>submit(k);
+ f.fields.forEach(id=>{if($(id).tagName==='INPUT')$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(k)}})});
+}
+window.editItem=(k,i)=>{stopEdit();const b=$(forms[k].button);editing={k,id:data[k][i].id,label:b.textContent};forms[k].fill(data[k][i]);b.textContent='Speichern';const first=$(forms[k].fields[0]);first.scrollIntoView({block:'center'});first.focus()};
+function notify(text,undo){$('snackText').textContent=text;$('undo').hidden=!undo;$('snack').hidden=false;clearTimeout(snackTimer);snackTimer=setTimeout(()=>$('snack').hidden=true,undo?6000:3000)}
+window.toShopping=i=>{
+ let added=0;
+ for(const text of data.recipes[i].ingredients||[]){
+  const same=data.shopping.filter(x=>x.text.toLowerCase()===text.toLowerCase());
+  if(same.some(x=>!x.done))continue;
+  if(same.length)same[0].done=false;else data.shopping.push({text,done:false});
+  added++;
+ }
+ save('shopping');render();
+ notify(added?added+(added===1?' Zutat':' Zutaten')+' auf der Einkaufsliste':'Steht schon alles auf der Liste',false);
+};
+window.toggle=(k,i)=>{data[k][i].done=!data[k][i].done;save(k);render()};
+window.removeItem=(k,i)=>{stopEdit();removed={k,i,item:data[k].splice(i,1)[0]};save(k);render();notify('Gelöscht',true)};
+$('undo').onclick=()=>{if(!removed)return;stopEdit();const {k,i,item}=removed;data[k].splice(i,0,item);removed=null;save(k);$('snack').hidden=true;render()};
+function show(page){stopEdit();document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===page));document.querySelectorAll('[data-go]').forEach(x=>x.classList.toggle('active',x.dataset.go===page));$('pageTitle').textContent=({home:'Übersicht',recipes:'Rezepte',shopping:'Einkaufsliste',tasks:'Aufgaben',calendar:'Kalender',notes:'Notizen'})[page];render()}
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));
+const actions=(k,i)=>`<button class="secondary" aria-label="Bearbeiten" onclick="editItem('${k}',${i})">✎</button><button class="secondary" aria-label="Entfernen" onclick="removeItem('${k}',${i})">×</button>`;
+const empty=t=>`<div class="empty">${t}</div>`;
+const checklist=(k,none)=>data[k].length?data[k].map((x,i)=>`<div class="item"><input class="check" type="checkbox" ${x.done?'checked':''} onchange="toggle('${k}',${i})"><span class="txt ${x.done?'done':''}">${esc(x.text)}</span>${actions(k,i)}</div>`).join(''):empty(none);
+const eventRow=x=>`<div class="item"><span class="txt"><b>${esc(x.name)}</b><br><span class="muted">${esc(niceDate(x.date))}${x.time?' · '+esc(x.time)+' Uhr':''}</span></span>${actions('events',data.events.indexOf(x))}</div>`;
+function render(){
+ const n=data.recipes.length;
+ $('recipeCount').textContent=n+(n===1?' Rezept':' Rezepte');
+ const openRecipes=[...$('recipeList').querySelectorAll('details[open]')].map(d=>d.dataset.i);
+ $('recipeList').innerHTML=n?data.recipes.map((x,i)=>{const z=x.ingredients||[];return `<div class="recipe-block"><div class="recipe"><div><b>${esc(x.name)}</b><span class="muted">${esc(x.info||'')}</span></div>${actions('recipes',i)}</div>${z.length?`<details data-i="${i}" ${openRecipes.includes(String(i))?'open':''}><summary>Zutaten (${z.length})</summary><ul>${z.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><button class="primary" onclick="toShopping(${i})">Auf die Einkaufsliste</button></details>`:''}</div>`}).join(''):empty('Noch keine Rezepte gespeichert.');
+ $('shoppingCount').textContent=data.shopping.filter(x=>!x.done).length+' offen';
+ $('shoppingList').innerHTML=checklist('shopping','Eure Liste ist noch leer.');
+ $('taskCount').textContent=data.tasks.filter(x=>!x.done).length+' offen';
+ $('taskList').innerHTML=checklist('tasks','Keine Aufgaben. Sehr gut!');
+ const sorted=[...data.events].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ const upcoming=sorted.filter(x=>x.date>=today()),past=sorted.filter(x=>x.date<today()).reverse();
+ const pastOpen=$('eventList').querySelector('details')?.open;
+ $('eventList').innerHTML=(upcoming.length?upcoming.map(eventRow).join(''):empty('Keine anstehenden Termine.'))+(past.length?`<details ${pastOpen?'open':''}><summary>Vergangene Termine (${past.length})</summary>${past.map(eventRow).join('')}</details>`:'');
+ $('noteList').innerHTML=data.notes.length?data.notes.map((x,i)=>`<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b><div class="muted note">${esc(x.body)}</div></span>${actions('notes',i)}</div>`).reverse().join(''):empty('Noch keine Notizen gespeichert.');
+ const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.name)}<br><span class="muted">${esc(niceDate(x.date))}${x.time?' · '+esc(x.time)+' Uhr':''}</span></span><span class="pill">Termin</span></div>`);
+ const open=data.tasks.filter(x=>!x.done).slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.text)}</span><span class="pill">Offen</span></div>`);
+ $('homeTasks').innerHTML=[...next,...open].join('')||empty('Nichts geplant.');
+}
+let syncing=false,again=false,signedOutNote='';
+const status=t=>$('syncStatus').textContent=t;
+function showAccount(){$('loginForm').hidden=!!session;$('account').hidden=!session;$('accountName').textContent=session?'Angemeldet als '+session.email:'';if(!session)status(signedOutNote||'Nicht angemeldet')}
+async function auth(type,body){
+ const res=await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${type}`,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok)throw Object.assign(new Error('auth'),{status:res.status});
+ const j=await res.json();
+ session={access:j.access_token,refresh:j.refresh_token,expires:Date.now()+j.expires_in*1000,email:j.user.email};store('aa_session',session);
+}
+function signOut(note){session=null;signedOutNote=note||'';localStorage.removeItem('aa_session');showAccount()}
+async function api(path,options={}){
+ const res=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{...options,cache:'no-store',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+session.access,'Content-Type':'application/json',...options.headers}});
+ if(!res.ok)throw Object.assign(new Error('api'),{status:res.status});
+ return options.method?null:res.json();
+}
+async function sync(){
+ if(!session)return;
+ if(syncing){again=true;return}
+ syncing=true;
+ try{
+  if(Date.now()>session.expires-60000){
+   try{await auth('refresh_token',{refresh_token:session.refresh})}
+   catch(e){if(e.status===400||e.status===401){signOut('Bitte neu anmelden');return}throw e}
+  }
+  // Ohne Freigabe liefert der Server eine leere Liste, die nichts überschreiben darf.
+  if(!(await api('members?select=user_id')).length){status('Konto nicht freigeschaltet');return}
+  for(const [id,op] of Object.entries(outbox)){
+   if(op.data)await api('items',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,kind:op.kind,data:op.data})});
+   else await api('items?id=eq.'+id,{method:'DELETE'});
+   if(outbox[id]===op){delete outbox[id];store('aa_outbox',outbox)}
+  }
+  const rows=[];
+  for(;;){const part=await api(`items?select=id,kind,data&order=id&limit=1000&offset=${rows.length}`);rows.push(...part);if(part.length<1000)break}
+  if(!session)return;
+  const all=new Map(rows.map(x=>[x.id,x]));
+  for(const [id,op] of Object.entries(outbox)){if(op.data)all.set(id,{id,kind:op.kind,data:op.data});else all.delete(id)}
+  let changed=false;
+  for(const k of Object.keys(keys)){
+   const list=[...all.values()].filter(x=>x.kind===k).map(x=>({...x.data,id:x.id})).sort((a,b)=>a.created-b.created);
+   const same=list.length===data[k].length&&list.every((x,i)=>x.id===data[k][i].id&&Object.keys({...x,...data[k][i]}).every(f=>JSON.stringify(x[f])===JSON.stringify(data[k][i][f])));
+   if(!same){data[k]=list;snapshot(k);store(keys[k],list);changed=true}
+  }
+  if(changed)render();
+  status('Abgeglichen '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
+ }catch(e){status(navigator.onLine?'Abgleich fehlgeschlagen':'Offline, wird nachgeholt')}
+ finally{syncing=false;if(again){again=false;sync()}}
+}
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();status('Anmelden …');
+ try{await auth('password',{email:val('email'),password:$('password').value});$('password').value='';signedOutNote='';showAccount();status('Abgleichen …');sync()}
+ catch(err){status(err.status===400?'E-Mail oder Passwort falsch':'Anmeldung nicht möglich')}
+});
+$('logout').onclick=()=>signOut();
+$('syncNow').onclick=()=>sync();
+window.addEventListener('online',()=>sync());
+setInterval(()=>{if(!document.hidden)sync()},15000);
+// Einträge aus der bisherigen Version bekommen eine ID und werden mit hochgeladen.
+for(const k of Object.keys(keys))if(data[k].some(x=>!x.id))save(k);
+showAccount();sync();
+document.getElementById('todayLabel').textContent=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'short'}).format(new Date());
+$('eventDate').value=today();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
