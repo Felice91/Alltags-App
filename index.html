@@ -91,6 +91,7 @@
     .task label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}.task label span{min-width:0;overflow-wrap:anywhere;hyphens:auto}.task .check{flex:none;margin:0;width:20px;height:20px}
     .task>div{display:flex;justify-content:flex-end;gap:2px;margin-top:4px}.task .secondary{border:0;padding:5px 9px;color:var(--muted)}
     .points{margin:6px 0;padding-left:20px}.txt .pill{margin-left:4px}
+    .folder{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--ink)}.folder b{flex:1;min-width:0;overflow-wrap:anywhere}#noteBar>.chip{margin-top:10px}#looseTitle{font-size:14px;margin:20px 2px 0}
   </style>
 </head>
 <body>
@@ -188,13 +189,16 @@
 
     <section class="page" id="notes">
       <div class="section-head"><h2>Notizen</h2><span class="muted">Gedanken & Ideen</span></div>
-      <div class="chips" id="noteBar"></div>
+      <div id="noteHead" class="calhead" hidden><button class="secondary" id="noteBack" aria-label="Zurück">←</button><h2 id="noteCatTitle"></h2></div>
       <div class="top-actions" id="noteCatActions" hidden><button class="secondary" id="renameNoteCat">Umbenennen</button><button class="secondary" id="deleteNoteCat">Kategorie löschen</button></div>
-      <div class="panel"><input id="noteTitle" placeholder="Titel" aria-label="Titel">
+      <div id="noteBar"></div>
+      <button class="primary wide" id="newNote" style="margin-top:12px">+ Neue Notiz</button>
+      <div class="panel" id="noteForm" hidden><input id="noteTitle" placeholder="Titel" aria-label="Titel">
         <div style="height:8px"></div><textarea id="notePoints" rows="4" placeholder="Unterpunkte, einer pro Zeile" aria-label="Unterpunkte"></textarea>
         <div style="height:8px"></div><textarea id="noteBody" rows="2" placeholder="Weiterer Text (optional)" aria-label="Text"></textarea>
         <label class="muted">Kategorie</label><div class="chips" id="noteFormCats"></div>
-        <div class="addrow"><button class="primary" id="addNote">Notiz speichern</button></div></div>
+        <div class="addrow"><button class="primary" id="addNote">Notiz speichern</button><button class="secondary" id="cancelNote">Abbrechen</button></div></div>
+      <h3 class="muted" id="looseTitle">Ohne Kategorie</h3>
       <div class="panel" id="noteList"></div>
     </section>
   </main>
@@ -262,7 +266,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const $=id=>document.getElementById(id);
 const forms={
  tasks:{button:'addTask',fields:['taskInput'],read:()=>{const text=val('taskInput');return text?{text,done:false,who:taskWho}:null},fill:x=>{$('taskInput').value=x.text;setWho(x.who)},reset:()=>setWho()},
- notes:{button:'addNote',noEnter:true,fields:['noteTitle','notePoints','noteBody'],read:()=>{const title=val('noteTitle'),body=val('noteBody'),points=val('notePoints').split('\n').map(z=>z.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);return title||body||points.length?{title,body,points,category:noteFormCat||''}:null},fill:x=>{$('noteTitle').value=x.title||'';$('notePoints').value=(x.points||[]).join('\n');$('noteBody').value=x.body||'';noteFormCat=x.category||'';renderNoteFormCats()},reset:()=>{noteFormCat=noteFilter;renderNoteFormCats()}}
+ notes:{button:'addNote',noEnter:true,fields:['noteTitle','notePoints','noteBody'],read:()=>{const title=val('noteTitle'),body=val('noteBody'),points=val('notePoints').split('\n').map(z=>z.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);return title||body||points.length?{title,body,points,category:noteFormCat||''}:null},fill:x=>{showNoteForm(true);$('noteTitle').value=x.title||'';$('notePoints').value=(x.points||[]).join('\n');$('noteBody').value=x.body||'';noteFormCat=x.category||'';renderNoteFormCats()},reset:()=>{noteFormCat=noteFilter;renderNoteFormCats();showNoteForm(false)}}
 };
 let editing=null,removed=null,snackTimer;
 const PEOPLE=['Fabio','Ellen','Gemeinsam'];
@@ -638,22 +642,34 @@ function renderNoteFormCats(){
   ...noteCats().map(c=>chip(c.name,c.id===noteFormCat,()=>{noteFormCat=c.id;renderNoteFormCats()})),
   chip('+ Kategorie',false,()=>{const id=newNoteCat();if(id){noteFormCat=id;renderNoteFormCats()}}));
 }
-function pickNoteFilter(id){noteFilter=id;if(!editing)noteFormCat=id;render()}
+function showNoteForm(open){$('noteForm').hidden=!open;$('newNote').hidden=open}
+function pickNoteFilter(id){stopEdit();clearForm('notes');noteFilter=id;noteFormCat=id;render();window.scrollTo(0,0)}
+$('newNote').onclick=()=>{clearForm('notes');showNoteForm(true);$('noteTitle').focus()};
+$('cancelNote').onclick=()=>{editing?stopEdit():clearForm('notes')};
+$('noteBack').onclick=()=>pickNoteFilter('');
 function renderNotes(){
  const cats=noteCats(),has=id=>cats.some(c=>c.id===id);
  if(noteFilter&&!has(noteFilter))noteFilter='';
  if(noteFormCat&&!has(noteFormCat))noteFormCat='';
- $('noteBar').replaceChildren(chip('Alle',!noteFilter,()=>pickNoteFilter('')),
-  ...cats.map(c=>chip(c.name,c.id===noteFilter,()=>pickNoteFilter(c.id))),
-  chip('+ Kategorie',false,()=>{const id=newNoteCat();if(id)pickNoteFilter(id)}));
+ const current=cats.find(c=>c.id===noteFilter);
+ $('noteHead').hidden=!current;$('noteCatTitle').textContent=current?current.name:'';
+ const folders=current?[]:cats.map(c=>{
+  const n=data.notes.filter(x=>x.category===c.id).length;
+  const b=el('button','panel folder','',()=>pickNoteFilter(c.id));
+  b.append(el('span','','📁'),el('b','',c.name),el('span','muted',n+(n===1?' Notiz':' Notizen')),el('span','muted','›'));
+  return b;
+ });
+ if(!current)folders.push(chip('+ Kategorie',false,()=>{if(newNoteCat())render()}));
+ $('noteBar').replaceChildren(...folders);
  $('noteCatActions').hidden=!noteFilter;
  renderNoteFormCats();
  const list=data.notes.map((x,i)=>{
-  if(noteFilter&&x.category!==noteFilter)return '';
-  const cat=cats.find(c=>c.id===x.category),points=(x.points||[]).map(p=>`<li>${esc(p)}</li>`).join('');
-  return `<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b>${cat?` <span class="pill">${esc(cat.name)}</span>`:''}${points?`<ul class="points">${points}</ul>`:''}<div class="muted note">${esc(x.body||'')}</div></span><button class="secondary" aria-label="Bearbeiten" onclick="editItem('notes',${i})">✎</button><button class="secondary" aria-label="Entfernen" onclick="removeNote(${i})">×</button></div>`;
+  if(noteFilter?x.category!==noteFilter:has(x.category))return '';
+  const points=(x.points||[]).map(p=>`<li>${esc(p)}</li>`).join('');
+  return `<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b>${points?`<ul class="points">${points}</ul>`:''}<div class="muted note">${esc(x.body||'')}</div></span><button class="secondary" aria-label="Bearbeiten" onclick="editItem('notes',${i})">✎</button><button class="secondary" aria-label="Entfernen" onclick="removeNote(${i})">×</button></div>`;
  }).filter(Boolean).reverse();
  $('noteList').innerHTML=list.join('')||empty('Noch keine Notizen hier.');
+ $('noteList').hidden=!noteFilter&&!list.length;$('looseTitle').hidden=!!noteFilter||!list.length;
 }
 window.removeNote=i=>{if(confirm(`Notiz „${data.notes[i].title||'Ohne Titel'}“ wirklich löschen?`))removeItem('notes',i)};
 $('renameNoteCat').onclick=()=>{const c=data.categories.find(x=>x.id===noteFilter);if(!c)return;const name=(prompt('Neuer Name',c.name)||'').trim();if(name){c.name=name;save('categories');render()}};
