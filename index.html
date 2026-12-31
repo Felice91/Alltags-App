@@ -96,6 +96,8 @@
     .task>div{display:flex;justify-content:flex-end;gap:2px;margin-top:4px}.task .secondary{border:0;padding:5px 9px;color:var(--muted)}
     .points{margin:6px 0;padding-left:20px}.txt .pill{margin-left:4px}
     .folder{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--ink)}.folder b{flex:1;min-width:0;overflow-wrap:anywhere}#noteBar>.chip{margin-top:10px}#looseTitle{font-size:14px;margin:20px 2px 0}
+    .group{font-size:15px;margin:20px 2px 0;color:var(--accent);overflow-wrap:anywhere}.panel.rows{padding:2px 16px;margin-top:8px}
+    .recipe-row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 0;color:var(--ink);overflow-wrap:anywhere}.recipe-row:last-child{border:0}
   </style>
 </head>
 <body>
@@ -408,9 +410,11 @@ function renderRecipes(){
  $('categoryActions').hidden=!activeCategory;
  const list=data.recipes.filter(x=>!activeCategory||(x.categories||[]).includes(activeCategory)).sort((a,b)=>a.name.localeCompare(b.name,'de'));
  $('recipeCount').textContent=list.length+(list.length===1?' Rezept':' Rezepte');
- $('recipeList').innerHTML=list.length?list.map(x=>`<button class="panel card" data-open="${esc(x.id)}">${x.photo?`<span class="ph" data-photo="${esc(x.photo)}">🍲</span>`:'<span class="ph">🍲</span>'}<div><b>${esc(x.name)}</b><span class="muted">${total(x)?duration(total(x)):esc(x.info||'')}</span></div></button>`).join(''):'<div class="panel">'+empty('Noch keine Rezepte hier.')+'</div>';
+ const groups=sortedCategories(),row=x=>`<button class="recipe-row" data-open="${esc(x.id)}">${esc(x.name)}</button>`;
+ const group=(title,items)=>items.length?`<h3 class="group">${esc(title)}</h3><div class="panel rows">${items.map(row).join('')}</div>`:'';
+ const loose=list.filter(x=>!groups.some(c=>(x.categories||[]).includes(c.id)));
+ $('recipeList').innerHTML=(activeCategory?group(groups.find(c=>c.id===activeCategory).name,list):groups.map(c=>group(c.name,list.filter(x=>(x.categories||[]).includes(c.id)))).join('')+group('Ohne Kategorie',loose))||'<div class="panel">'+empty('Noch keine Rezepte hier.')+'</div>';
  $('recipeList').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openRecipe(b.dataset.open));
- fillPhotos($('recipeList'));
  if(formOpen)renderFormCategories();
  const x=data.recipes.find(r=>r.id===recipeId);
  if(!x){if(recipeId){recipeId=null;recipeArea()}return}
