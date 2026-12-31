@@ -351,7 +351,7 @@ function renderRecipes(){
  ${food?panel('Nährwerte',food):''}${cats?panel('Kategorien',esc(cats)):''}${link?panel('Quelle',link):''}</div>`;
  const on=(a,f)=>{const b=d.querySelector(`[data-act=${a}]`);if(b)b.onclick=f};
  on('back',()=>openRecipe(null));on('edit',()=>openForm(x.id));on('shop',()=>toShopping(x.id));
- on('delete',()=>{recipeId=null;recipeArea();removeItem('recipes',data.recipes.indexOf(x))});
+ on('delete',()=>{if(!confirm(`Rezept „${x.name}“ wirklich löschen?`))return;recipeId=null;recipeArea();removeItem('recipes',data.recipes.indexOf(x))});
  fillPhotos(d);
 }
 // ---------- Abgleich ----------
