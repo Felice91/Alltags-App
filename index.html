@@ -382,13 +382,14 @@ function renderRecipes(){
 }
 // ---------- Einkaufsliste ----------
 const CATALOG={
- 'Obst & Gemüse':'Äpfel 🍎,Bananen 🍌,Zitronen 🍋,Beeren 🍓,Trauben 🍇,Tomaten 🍅,Gurke 🥒,Paprika 🫑,Zucchini 🥒,Karotten 🥕,Kartoffeln 🥔,Zwiebeln 🧅,Knoblauch 🧄,Salat 🥬,Brokkoli 🥦,Champignons 🍄,Avocado 🥑',
- 'Brot & Gebäck':'Brot 🍞,Brötchen 🥖,Toast 🍞,Croissants 🥐,Wraps 🫓',
- 'Milch & Käse':'Milch 🥛,Butter 🧈,Eier 🥚,Käse 🧀,Joghurt 🥣,Quark 🥣,Sahne 🥛,Frischkäse 🧀,Mozzarella 🧀',
- 'Fleisch & Fisch':'Hähnchen 🍗,Hackfleisch 🥩,Aufschnitt 🥓,Würstchen 🌭,Fisch 🐟',
- 'Vorräte':'Nudeln 🍝,Reis 🍚,Mehl 🌾,Zucker 🍬,Salz 🧂,Pfeffer 🧂,Öl 🫒,Essig 🍶,Haferflocken 🥣,Müsli 🥣,Honig 🍯,Marmelade 🍓,Konserven 🥫,Gewürze 🌿',
- 'Getränke':'Wasser 💧,Saft 🧃,Kaffee ☕,Tee 🍵,Bier 🍺,Wein 🍷',
- 'Haushalt & Drogerie':'Toilettenpapier 🧻,Küchenrolle 🧻,Spülmittel 🧴,Waschmittel 🧺,Müllbeutel 🗑️,Zahnpasta 🪥,Duschgel 🧴,Shampoo 🧴,Seife 🧼'
+ 'Obst & Gemüse':'Äpfel 🍎,Bananen 🍌,Zitronen 🍋,Himbeeren 🍓,Trauben 🍇,Melone 🍈,Kaki 🍊,Tomaten 🍅,Gurke 🥒,Paprika 🫑,Zucchini 🥒,Karotten 🥕,Kartoffeln 🥔,Zwiebeln 🧅,Knoblauch 🧄,Salat 🥬,Feldsalat 🥗,Brokkoli 🥦,Champignons 🍄,Avocado 🥑',
+ 'Brot & Gebäck':'Brot 🍞,Brötchen 🥖,Toast 🍞,Knäckebrot 🍘,Croissants 🥐,Wraps 🫓',
+ 'Milch & Käse':'Milch 🥛,Butter 🧈,Eier 🥚,Käse 🧀,Feta 🧀,Parmesan 🧀,Mozzarella 🧀,Burrata ⚪,Frischkäse 🧀,Joghurt 🥣,Griechischer Joghurt 🥣,Quark 🥣,Sahne 🥛',
+ 'Fleisch & Fisch':'Hähnchen 🍗,Pute 🦃,Schnitzel 🥩,Hackfleisch 🥩,Wurst 🌭,Würstchen 🌭,Speck 🥓,Lachs 🐟,Thunfisch 🐟,Thunfischsalat 🥗',
+ 'Vorräte':'Nudeln 🍝,Spaghetti 🍝,Reis 🍚,Pommes 🍟,Mehl 🌾,Zucker 🍬,Salz 🧂,Pfeffer 🧂,Öl 🫒,Essig 🍶,Ketchup 🍅,Majo 🥚,Miracel Whip 🥪,Haferflocken 🥣,Müsli 🥣,Cornflakes 🥣,Honig 🍯',
+ 'Getränke':'Wasser 💧,Saft 🧃,Cola 🥤,Fanta 🥤,Sprite 🥤,Kaffee ☕,Tee 🍵,Bier 🍺,Wein 🍷,Sekt 🥂,Aperol 🍹',
+ 'Haushalt & Drogerie':'Toilettenpapier 🧻,Küchenrolle 🧻,Spülmittel 🧴,Spülmaschinen-Tabs 🧼,Spülmaschinen-Salz 🧂,Klarspüler ✨,Waschmittel 🧺,Weichspüler 🧺,Glasreiniger 🪟,Badreiniger 🛁,WC-Reiniger 🚽,Klostein 🚽,Katzenstreu 🐈,Müllbeutel 🗑️,Zahnpasta 🪥,Duschgel 🧴,Shampoo 🧴,Seife 🧼',
+ 'Sonstiges':'Tabak 🚬,Papes 📄,Filter ⚪'
 };
 const catalog=Object.entries(CATALOG).map(([title,list])=>[title,list.split(',').map(e=>{const i=e.lastIndexOf(' ');return {name:e.slice(0,i),icon:e.slice(i+1)}})]);
 const allGoods=catalog.flatMap(c=>c[1]);
