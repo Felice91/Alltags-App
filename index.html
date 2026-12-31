@@ -72,6 +72,18 @@
     .good>.more{position:absolute;top:2px;right:2px;border:0;background:transparent;color:#fff;font-size:15px;padding:5px 9px}.good.used>.more{color:var(--ink)}
     #catalog details{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:0 10px;margin-bottom:8px}#catalog summary{color:var(--ink);font-weight:650;padding:13px 4px}#catalog .goods{padding-bottom:10px}
     dialog{border:0;border-radius:20px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:rgba(0,0,0,.4)}dialog label{display:block;margin:8px 0 3px}dialog .addrow{justify-content:flex-end;flex-wrap:wrap}
+    .calhead{display:flex;align-items:center;gap:6px;margin:0 0 10px}.calhead h2{flex:1;text-align:center;font-size:17px;min-width:0}.calhead button{padding:8px 12px}
+    #calendar{margin:0 -10px}.calhead,#calBody{padding:0 2px}
+    .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+    .wd{text-align:center;font-size:13px;color:var(--muted);padding:4px 0}.wd:last-child,.dn.sun{color:#d32f22}
+    .dn{border:0;background:none;padding:7px 0;font-size:13px;color:var(--ink);border-radius:10px;grid-row:1}.dn.out{color:#b4b8b2}.dn.today{background:#66f27a;color:#14301a;font-weight:700}
+    .cell{grid-row:2/span var(--rows);border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;padding:0;min-height:66px}.cell.last{border-right:1px solid var(--line)}
+    .ev{border:0;border-radius:6px;margin:3px 2px;padding:3px 4px;font-size:11px;line-height:1.3;height:26px;overflow:hidden;white-space:nowrap;text-align:left;z-index:1;min-width:0}
+    .row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:12px;padding:11px 12px;margin-top:6px;min-width:0;overflow-wrap:anywhere}
+    .agenda h3{font-size:14px;margin:16px 2px 2px}.agenda h3.today{color:var(--accent)}
+    .views{display:flex;gap:8px;position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));background:var(--bg);padding:10px 2px;margin-top:8px;z-index:2}
+    .views button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;font-weight:650;color:var(--ink)}.views button.on{background:var(--accent);color:#fff}
+    #eventDialog{max-height:90vh}#eventForm .chips{margin:4px 0}.swatch{width:34px;height:34px;border-radius:50%;border:3px solid #fff;outline:1px solid var(--line)}.swatch.on{outline:3px solid var(--ink)}
   </style>
 </head>
 <body>
@@ -155,14 +167,15 @@
     </section>
 
     <section class="page" id="calendar">
-      <div class="section-head"><h2>Kalender</h2><span class="muted">Termine</span></div>
-      <div class="panel">
-        <label class="muted" for="eventDate">Datum</label><input id="eventDate" type="date">
-        <div style="height:8px"></div><input id="eventName" placeholder="Was steht an?">
-        <div class="addrow"><input id="eventTime" type="time"><button class="primary" id="addEvent">Termin speichern</button></div>
+      <div class="calhead">
+        <button class="secondary" id="calPrev" aria-label="Zurück">‹</button>
+        <h2 id="calTitle"></h2>
+        <button class="secondary" id="calNext" aria-label="Weiter">›</button>
+        <button class="secondary" id="calToday" aria-label="Heute"></button>
+        <button class="primary" id="newEvent" aria-label="Neuer Termin">+</button>
       </div>
-      <div class="panel" id="eventList"></div>
-      <p class="hint">In dieser ersten Version gibt es noch keine Benachrichtigungen oder Kalender-Synchronisation.</p>
+      <div id="calBody"></div>
+      <div class="views"><button data-view="day">Tag</button><button data-view="week">Woche</button><button data-view="month">Monat</button></div>
     </section>
 
     <section class="page" id="notes">
@@ -187,6 +200,19 @@
     <label class="muted" for="goodName">Artikel</label><input id="goodName">
     <label class="muted" for="goodDetail">Menge / Hinweis</label><input id="goodDetail" placeholder="z. B. 2 Packungen, Bio">
     <div class="addrow"><button type="button" class="secondary" id="goodDelete">Entfernen</button><button type="button" class="secondary" id="goodCancel">Abbrechen</button><button class="primary">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="eventDialog">
+  <form method="dialog" id="eventForm">
+    <b id="eventTitle"></b>
+    <label class="muted" for="eventName">Was steht an?</label><input id="eventName" required>
+    <label class="muted" for="eventDate">Von</label><input id="eventDate" type="date" required>
+    <label class="muted" for="eventEnd">Bis (nur bei mehreren Tagen)</label><input id="eventEnd" type="date">
+    <label class="muted" for="eventTime">Uhrzeit</label><input id="eventTime" type="time">
+    <label class="muted">Symbol</label><div class="chips" id="eventIcons"></div>
+    <label class="muted">Farbe</label><div class="chips" id="eventColors"></div>
+    <div class="addrow"><button type="button" class="secondary" id="eventDelete">Entfernen</button><button type="button" class="secondary" id="eventCancel">Abbrechen</button><button class="primary">Speichern</button></div>
   </form>
 </dialog>
 
@@ -221,7 +247,6 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const $=id=>document.getElementById(id);
 const forms={
  tasks:{button:'addTask',fields:['taskInput'],read:()=>{const text=val('taskInput');return text?{text,done:false}:null},fill:x=>{$('taskInput').value=x.text}},
- events:{button:'addEvent',fields:['eventName','eventTime'],read:()=>{const name=val('eventName'),date=val('eventDate');return name&&date?{name,date,time:val('eventTime')}:null},fill:x=>{$('eventName').value=x.name;$('eventDate').value=x.date;$('eventTime').value=x.time||''}},
  notes:{button:'addNote',fields:['noteTitle','noteBody'],read:()=>{const body=val('noteBody');return body?{title:val('noteTitle'),body}:null},fill:x=>{$('noteTitle').value=x.title||'';$('noteBody').value=x.body}}
 };
 let editing=null,removed=null,snackTimer;
@@ -261,18 +286,15 @@ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=
 const actions=(k,i)=>`<button class="secondary" aria-label="Bearbeiten" onclick="editItem('${k}',${i})">✎</button><button class="secondary" aria-label="Entfernen" onclick="removeItem('${k}',${i})">×</button>`;
 const empty=t=>`<div class="empty">${t}</div>`;
 const checklist=(k,none)=>data[k].length?data[k].map((x,i)=>`<div class="item"><input class="check" type="checkbox" ${x.done?'checked':''} onchange="toggle('${k}',${i})"><span class="txt ${x.done?'done':''}">${esc(x.text)}</span>${actions(k,i)}</div>`).join(''):empty(none);
-const eventRow=x=>`<div class="item"><span class="txt"><b>${esc(x.name)}</b><br><span class="muted">${esc(niceDate(x.date))}${x.time?' · '+esc(x.time)+' Uhr':''}</span></span>${actions('events',data.events.indexOf(x))}</div>`;
 function render(){
  renderRecipes();
  renderShopping();
  $('taskCount').textContent=data.tasks.filter(x=>!x.done).length+' offen';
  $('taskList').innerHTML=checklist('tasks','Keine Aufgaben. Sehr gut!');
- const sorted=[...data.events].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
- const upcoming=sorted.filter(x=>x.date>=today()),past=sorted.filter(x=>x.date<today()).reverse();
- const pastOpen=$('eventList').querySelector('details')?.open;
- $('eventList').innerHTML=(upcoming.length?upcoming.map(eventRow).join(''):empty('Keine anstehenden Termine.'))+(past.length?`<details ${pastOpen?'open':''}><summary>Vergangene Termine (${past.length})</summary>${past.map(eventRow).join('')}</details>`:'');
+ renderCalendar();
+ const upcoming=[...data.events].filter(x=>lastDay(x)>=today()).sort(byStart);
  $('noteList').innerHTML=data.notes.length?data.notes.map((x,i)=>`<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b><div class="muted note">${esc(x.body)}</div></span>${actions('notes',i)}</div>`).reverse().join(''):empty('Noch keine Notizen gespeichert.');
- const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.name)}<br><span class="muted">${esc(niceDate(x.date))}${x.time?' · '+esc(x.time)+' Uhr':''}</span></span><span class="pill">Termin</span></div>`);
+ const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${x.icon?esc(x.icon)+' ':''}${esc(x.name)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
  const open=data.tasks.filter(x=>!x.done).slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.text)}</span><span class="pill">Offen</span></div>`);
  $('homeTasks').innerHTML=[...next,...open].join('')||empty('Nichts geplant.');
 }
@@ -448,6 +470,102 @@ function renderShopping(){
   d.append(h,g);return d;
  }));
 }
+// ---------- Kalender ----------
+const COLORS=['#79c0cc','#0b4df0','#ffff55','#e93323','#e91eab','#3fae5a'];
+const ICONS=['','🎁','🩺','🍔','⚠️','🛠️','🏠','🎆','✈️','🎂','🐈','💼'];
+let calView='month',calDate=today(),eventId=null,eventIcon='',eventColor=COLORS[0];
+const toDate=iso=>new Date(iso+'T12:00:00');
+const toIso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const addDays=(iso,n)=>{const d=toDate(iso);d.setDate(d.getDate()+n);return toIso(d)};
+const monday=iso=>addDays(iso,-((toDate(iso).getDay()+6)%7));
+const lastDay=x=>x.end&&x.end>x.date?x.end:x.date;
+const byStart=(a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))||lastDay(b).localeCompare(lastDay(a));
+const span=x=>niceDate(x.date)+(lastDay(x)!==x.date?' – '+niceDate(lastDay(x)):'')+(x.time?' · '+x.time+' Uhr':'');
+const fmt=(iso,o)=>new Intl.DateTimeFormat('de-DE',o).format(toDate(iso));
+function el(tag,cls,text,click){const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;if(click){e.type='button';e.onclick=click}return e}
+function paint(e,x){const c=COLORS.includes(x.color)?x.color:COLORS[0];e.style.background=c;e.style.color=['#0b4df0','#e93323','#e91eab'].includes(c)?'#fff':'#17201a'}
+const label=x=>(x.icon?x.icon+' ':'')+x.name;
+const openDay=iso=>{calDate=iso;calView='day';renderCalendar()};
+function weekGrid(start,month){
+ const days=[...Array(7)].map((_,i)=>addDays(start,i)),end=days[6];
+ const lanes=[],bars=[];
+ for(const x of data.events.filter(x=>x.date<=end&&lastDay(x)>=start).sort(byStart)){
+  const a=days.indexOf(x.date<start?start:x.date),b=days.indexOf(lastDay(x)>end?end:lastDay(x));
+  let l=0;while(lanes[l]?.slice(a,b+1).some(Boolean))l++;
+  lanes[l]=lanes[l]||Array(7).fill(false);lanes[l].fill(true,a,b+1);bars.push({x,a,b,l});
+ }
+ const grid=el('div','wk'),rows=Math.max(lanes.length,2);grid.style.setProperty('--rows',rows);
+ grid.style.gridTemplateRows=`auto repeat(${rows},minmax(32px,auto))`;
+ days.forEach((iso,i)=>{
+  const d=toDate(iso);
+  const n=el('button','dn'+(i===6?' sun':'')+(d.getMonth()!==month?' out':'')+(iso===today()?' today':''),d.getDate()+'.'+(d.getMonth()+1),()=>openDay(iso));
+  n.style.gridColumn=i+1;
+  const c=el('button','cell'+(i===6?' last':''),'',()=>openDay(iso));c.style.gridColumn=i+1;c.setAttribute('aria-label',niceDate(iso));
+  grid.append(n,c);
+ });
+ for(const {x,a,b,l} of bars){const e=el('button','ev',label(x),()=>openDay(days[a]));paint(e,x);e.style.gridColumn=(a+1)+'/'+(b+2);e.style.gridRow=l+2;grid.append(e)}
+ return grid;
+}
+function dayList(iso,heading){
+ const box=el('div','agenda');
+ if(heading)box.append(el('h3',iso===today()?'today':'',fmt(iso,{weekday:'long',day:'numeric',month:'long'})));
+ const list=data.events.filter(x=>x.date<=iso&&lastDay(x)>=iso).sort(byStart);
+ for(const x of list){
+  const b=el('button','row','',()=>editEvent(x.id));paint(b,x);
+  b.append(el('b','',x.time||''),el('span','',label(x)+(lastDay(x)!==x.date?` (${niceDate(x.date)} – ${niceDate(lastDay(x))})`:'')));
+  box.append(b);
+ }
+ if(!list.length)box.append(el('div','empty','Keine Termine.'));
+ return box;
+}
+function renderCalendar(){
+ const body=$('calBody'),d=toDate(calDate);body.replaceChildren();
+ $('calToday').textContent=new Date().getDate();
+ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===calView));
+ if(calView==='month'){
+  $('calTitle').textContent=fmt(calDate,{month:'long',year:'numeric'});
+  const head=el('div','wk');head.append(...['Mo','Di','Mi','Do','Fr','Sa','So'].map(t=>el('div','wd',t)));body.append(head);
+  const month=d.getMonth();
+  for(let w=monday(calDate.slice(0,8)+'01'),i=0;i<6&&(i===0||toDate(w).getMonth()===month);i++,w=addDays(w,7))body.append(weekGrid(w,month));
+ }else if(calView==='week'){
+  const start=monday(calDate);
+  $('calTitle').textContent=fmt(start,{day:'numeric',month:'short'})+' – '+fmt(addDays(start,6),{day:'numeric',month:'short'});
+  for(let i=0;i<7;i++)body.append(dayList(addDays(start,i),true));
+ }else{
+  $('calTitle').textContent=fmt(calDate,{weekday:'short',day:'numeric',month:'long'});
+  body.append(dayList(calDate,false));
+ }
+}
+function step(n){
+ if(calView==='month'){const d=toDate(calDate);d.setDate(1);d.setMonth(d.getMonth()+n);calDate=toIso(d)}
+ else calDate=addDays(calDate,calView==='week'?7*n:n);
+ renderCalendar();
+}
+$('calPrev').onclick=()=>step(-1);$('calNext').onclick=()=>step(1);
+$('calToday').onclick=()=>{calDate=today();renderCalendar()};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{calView=b.dataset.view;renderCalendar()});
+let touch=null;
+$('calBody').addEventListener('touchstart',e=>touch=[e.touches[0].clientX,e.touches[0].clientY],{passive:true});
+$('calBody').addEventListener('touchend',e=>{if(!touch)return;const x=e.changedTouches[0].clientX-touch[0],y=e.changedTouches[0].clientY-touch[1];touch=null;if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(y))step(x<0?1:-1)});
+function renderChoices(){
+ $('eventIcons').replaceChildren(...ICONS.map(i=>{const b=el('button','chip'+(i===eventIcon?' on':''),i||'ohne',()=>{eventIcon=i;renderChoices()});return b}));
+ $('eventColors').replaceChildren(...COLORS.map((c,i)=>{const b=el('button','swatch'+(c===eventColor?' on':''),'',()=>{eventColor=c;renderChoices()});b.style.background=c;b.setAttribute('aria-label',['Türkis','Blau','Gelb','Rot','Pink','Grün'][i]);return b}));
+}
+function editEvent(id){
+ const x=data.events.find(y=>y.id===id)||{};eventId=x.id||null;
+ $('eventTitle').textContent=eventId?'Termin bearbeiten':'Neuer Termin';
+ $('eventName').value=x.name||'';$('eventDate').value=x.date||(calView==='day'?calDate:today());$('eventEnd').value=x.end||'';$('eventTime').value=x.time||'';
+ eventIcon=x.icon||'';eventColor=x.color||COLORS[0];$('eventDelete').hidden=!eventId;renderChoices();$('eventDialog').showModal();
+}
+$('newEvent').onclick=()=>editEvent(null);
+$('eventForm').onsubmit=e=>{
+ const name=val('eventName'),date=val('eventDate');if(!name||!date){e.preventDefault();return}
+ const end=val('eventEnd');let i=data.events.findIndex(y=>y.id===eventId);if(i<0)i=data.events.length;
+ data.events[i]={name,date,end:end>date?end:'',time:val('eventTime'),icon:eventIcon,color:eventColor,id:data.events[i]?.id,created:data.events[i]?.created};
+ calDate=date;save('events');render();
+};
+$('eventCancel').onclick=()=>$('eventDialog').close();
+$('eventDelete').onclick=()=>{$('eventDialog').close();const i=data.events.findIndex(y=>y.id===eventId);if(i>=0)removeItem('events',i)};
 // ---------- Abgleich ----------
 let syncing=false,again=false,signedOutNote='';
 const status=t=>$('syncStatus').textContent=t;
@@ -520,7 +638,6 @@ setInterval(()=>{if(!document.hidden)sync()},15000);
 for(const k of Object.keys(keys))if(data[k].some(x=>!x.id))save(k);
 showAccount();sync();
 document.getElementById('todayLabel').textContent=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'short'}).format(new Date());
-$('eventDate').value=today();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 render();
