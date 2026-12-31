@@ -123,7 +123,7 @@
       <div class="section-head"><h2>Gemeinsam nutzen</h2><span class="muted" id="syncStatus" role="status"></span></div>
       <div class="panel">
         <form id="loginForm"><input id="email" type="email" autocomplete="username" placeholder="E-Mail" aria-label="E-Mail" required><div style="height:8px"></div><input id="password" type="password" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort" required><div class="addrow"><button class="primary">Anmelden</button></div></form>
-        <div id="account" hidden><div class="muted" id="accountName"></div><div class="addrow"><button class="secondary" id="syncNow">Jetzt abgleichen</button><button class="secondary" id="logout">Abmelden</button></div></div>
+        <div id="account" hidden><div class="muted" id="accountName"></div><div class="addrow"><button class="secondary" id="syncNow">Jetzt abgleichen</button><button class="secondary" id="logout">Abmelden</button></div><div class="addrow"><button class="primary wide" id="pushButton">Benachrichtigungen aktivieren</button></div><div class="muted" id="pushHint" role="status" style="margin-top:8px"></div></div>
       </div>
     </section>
 
@@ -742,16 +742,45 @@ async function sync(){
 }
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();status('Anmelden …');
- try{await auth('password',{email:val('email'),password:$('password').value});$('password').value='';signedOutNote='';showAccount();status('Abgleichen …');sync()}
+ try{await auth('password',{email:val('email'),password:$('password').value});$('password').value='';signedOutNote='';showAccount();status('Abgleichen …');await sync();enablePush(false)}
  catch(err){status(err.status===400?'E-Mail oder Passwort falsch':'Anmeldung nicht möglich')}
 });
-$('logout').onclick=()=>signOut();
+$('logout').onclick=async()=>{await disablePush();signOut()};
+// ---------- Benachrichtigungen ----------
+const PUSH_KEY='BBhbvrysRxzoh5dDdCPJ7EoZOSxnrxiB587QXxtk3T2Y17gr7fLTh2B-pZSYPssTzlg8F6jyHPUcVdjzzUisaaI';
+const pushSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const keyBytes=k=>Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+function pushState(active,hint){$('pushButton').textContent=active?'Benachrichtigungen ausschalten':'Benachrichtigungen aktivieren';$('pushButton').dataset.on=active?'1':'';$('pushHint').textContent=hint||''}
+async function enablePush(ask){
+ if(!pushSupported){if(ask)pushState(false,'Hier nicht möglich. Auf dem iPhone die App zuerst über „Zum Home-Bildschirm“ hinzufügen.');return}
+ if(!session)return;
+ try{
+  const permission=ask?await Notification.requestPermission():Notification.permission;
+  if(permission!=='granted'){if(ask)pushState(false,'Benachrichtigungen sind in den Geräteeinstellungen blockiert.');return}
+  if(!ask&&localStorage.getItem('aa_push')!=='1')return;
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(PUSH_KEY)});
+  await api('push_subscriptions',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({endpoint:sub.endpoint,sub})});
+  localStorage.setItem('aa_push','1');pushState(true,'Auf diesem Gerät aktiv.');
+ }catch(e){pushState(false,'Aktivieren hat nicht geklappt. Bitte später noch einmal versuchen.')}
+}
+async function disablePush(){
+ localStorage.removeItem('aa_push');pushState(false);
+ if(!pushSupported)return;
+ try{
+  const sub=await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if(!sub)return;
+  if(session)await api('push_subscriptions?endpoint=eq.'+encodeURIComponent(sub.endpoint),{method:'DELETE'}).catch(()=>{});
+  await sub.unsubscribe();
+ }catch{}
+}
+$('pushButton').onclick=()=>$('pushButton').dataset.on?disablePush():enablePush(true);
 $('syncNow').onclick=()=>sync();
 window.addEventListener('online',()=>sync());
 setInterval(()=>{if(!document.hidden)sync()},15000);
 // Einträge aus der bisherigen Version bekommen eine ID und werden mit hochgeladen.
 for(const k of Object.keys(keys))if(data[k].some(x=>!x.id))save(k);
-showAccount();sync();
+showAccount();sync().then(()=>enablePush(false));
 document.getElementById('todayLabel').textContent=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'short'}).format(new Date());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
