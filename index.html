@@ -85,6 +85,11 @@
     .views button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;font-weight:650;color:var(--ink)}.views button.on{background:var(--accent);color:#fff}
     #eventDialog{max-height:90vh}#eventForm .chips{margin:4px 0}.swatch{width:34px;height:34px;border-radius:50%;border:3px solid #fff;outline:1px solid var(--line)}.swatch.on{outline:3px solid var(--ink)}
     .bicon{width:1.35em;height:1.35em;vertical-align:-.3em;border-radius:4px;background:#fff}#typeDuty .bicon{margin-right:5px}
+    .taskcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;align-items:start}
+    .taskcols section{min-width:0}.taskcols h3{font-size:14px;text-align:center;margin:0 0 8px;padding:7px 2px;background:var(--soft);color:var(--accent);border-radius:12px}.taskcols .empty{text-align:center}.taskcols h4{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 6px}
+    .task{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:9px 7px 5px;margin-bottom:8px;font-size:14px}
+    .task label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}.task label span{min-width:0;overflow-wrap:anywhere;hyphens:auto}.task .check{flex:none;margin:0;width:20px;height:20px}
+    .task>div{display:flex;justify-content:flex-end;gap:2px;margin-top:4px}.task .secondary{border:0;padding:5px 9px;color:var(--muted)}
   </style>
 </head>
 <body>
@@ -164,7 +169,8 @@
 
     <section class="page" id="tasks">
       <div class="section-head"><h2>Aufgaben</h2><span class="muted" id="taskCount"></span></div>
-      <div class="panel"><div class="addrow" style="margin-top:0"><input id="taskInput" placeholder="Neue Aufgabe"><button class="primary" id="addTask">Hinzufügen</button></div><div class="chips" id="taskWho" role="group" aria-label="Für wen?"></div><div id="taskList"></div></div>
+      <div class="panel"><div class="addrow" style="margin-top:0"><input id="taskInput" placeholder="Neue Aufgabe"><button class="primary" id="addTask">Hinzufügen</button></div><div class="chips" id="taskWho" role="group" aria-label="Für wen?"></div></div>
+      <div class="taskcols" id="taskList"></div>
     </section>
 
     <section class="page" id="calendar">
@@ -300,7 +306,12 @@ function render(){
  renderRecipes();
  renderShopping();
  $('taskCount').textContent=data.tasks.filter(x=>!x.done).length+' offen';
- $('taskList').innerHTML=checklist('tasks','Keine Aufgaben. Sehr gut!');
+ const task=(x,i)=>`<div class="task"><label><input class="check" type="checkbox" ${x.done?'checked':''} onchange="toggle('tasks',${i})"><span class="${x.done?'done':''}">${esc(x.text)}</span></label><div>${actions('tasks',i)}</div></div>`;
+ $('taskList').innerHTML=PEOPLE.map(p=>{
+  const list=done=>data.tasks.map((x,i)=>!!x.done===done&&who(x)===p?task(x,i):'').join('');
+  const open=list(false),done=list(true);
+  return `<section aria-label="${p}"><h3>${p}</h3>${open||'<div class="empty">–</div>'}${done?'<h4>Erledigt</h4>'+done:''}</section>`;
+ }).join('');
  renderCalendar();
  const upcoming=occurrences(today(),addDays(today(),366));
  $('noteList').innerHTML=data.notes.length?data.notes.map((x,i)=>`<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b><div class="muted note">${esc(x.body)}</div></span>${actions('notes',i)}</div>`).reverse().join(''):empty('Noch keine Notizen gespeichert.');
