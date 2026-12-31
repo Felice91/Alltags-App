@@ -324,11 +324,10 @@ function render(){
   return `<section aria-label="${p}"><h3>${p}</h3>${open||'<div class="empty">–</div>'}${done?'<h4>Erledigt</h4>'+done:''}</section>`;
  }).join('');
  renderCalendar();
- const upcoming=occurrences(today(),addDays(today(),366));
+ const upcoming=occurrences(today(),addDays(today(),6));
  renderNotes();
- const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${labelHtml(x)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
- const open=data.tasks.filter(x=>!x.done).slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.text)}</span><span class="pill">${who(x)}</span></div>`);
- $('homeTasks').innerHTML=[...next,...open].join('')||empty('Nichts geplant.');
+ const next=upcoming.map(x=>`<div class="item"><span class="txt">${labelHtml(x)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
+ $('homeTasks').innerHTML=next.join('')||empty('Keine Termine in den nächsten 7 Tagen.');
 }
 // ---------- Rezepte ----------
 let recipeId=null,formId=null,activeCategory=null,formPhoto=null,formSelected=new Set(),formOpen=false,photoJob=null;
