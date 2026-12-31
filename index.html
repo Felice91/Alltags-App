@@ -90,6 +90,7 @@
     .task{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:9px 7px 5px;margin-bottom:8px;font-size:14px}
     .task label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}.task label span{min-width:0;overflow-wrap:anywhere;hyphens:auto}.task .check{flex:none;margin:0;width:20px;height:20px}
     .task>div{display:flex;justify-content:flex-end;gap:2px;margin-top:4px}.task .secondary{border:0;padding:5px 9px;color:var(--muted)}
+    .points{margin:6px 0;padding-left:20px}.txt .pill{margin-left:4px}
   </style>
 </head>
 <body>
@@ -187,7 +188,13 @@
 
     <section class="page" id="notes">
       <div class="section-head"><h2>Notizen</h2><span class="muted">Gedanken & Ideen</span></div>
-      <div class="panel"><input id="noteTitle" placeholder="Titel"><div style="height:8px"></div><textarea id="noteBody" rows="4" placeholder="Schreibt eure Notiz ..."></textarea><div class="addrow"><button class="primary" id="addNote">Notiz speichern</button></div></div>
+      <div class="chips" id="noteBar"></div>
+      <div class="top-actions" id="noteCatActions" hidden><button class="secondary" id="renameNoteCat">Umbenennen</button><button class="secondary" id="deleteNoteCat">Kategorie löschen</button></div>
+      <div class="panel"><input id="noteTitle" placeholder="Titel" aria-label="Titel">
+        <div style="height:8px"></div><textarea id="notePoints" rows="4" placeholder="Unterpunkte, einer pro Zeile" aria-label="Unterpunkte"></textarea>
+        <div style="height:8px"></div><textarea id="noteBody" rows="2" placeholder="Weiterer Text (optional)" aria-label="Text"></textarea>
+        <label class="muted">Kategorie</label><div class="chips" id="noteFormCats"></div>
+        <div class="addrow"><button class="primary" id="addNote">Notiz speichern</button></div></div>
       <div class="panel" id="noteList"></div>
     </section>
   </main>
@@ -255,7 +262,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const $=id=>document.getElementById(id);
 const forms={
  tasks:{button:'addTask',fields:['taskInput'],read:()=>{const text=val('taskInput');return text?{text,done:false,who:taskWho}:null},fill:x=>{$('taskInput').value=x.text;setWho(x.who)},reset:()=>setWho()},
- notes:{button:'addNote',fields:['noteTitle','noteBody'],read:()=>{const body=val('noteBody');return body?{title:val('noteTitle'),body}:null},fill:x=>{$('noteTitle').value=x.title||'';$('noteBody').value=x.body}}
+ notes:{button:'addNote',noEnter:true,fields:['noteTitle','notePoints','noteBody'],read:()=>{const title=val('noteTitle'),body=val('noteBody'),points=val('notePoints').split('\n').map(z=>z.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);return title||body||points.length?{title,body,points,category:noteFormCat||''}:null},fill:x=>{$('noteTitle').value=x.title||'';$('notePoints').value=(x.points||[]).join('\n');$('noteBody').value=x.body||'';noteFormCat=x.category||'';renderNoteFormCats()},reset:()=>{noteFormCat=noteFilter;renderNoteFormCats()}}
 };
 let editing=null,removed=null,snackTimer;
 const PEOPLE=['Fabio','Ellen','Gemeinsam'];
@@ -279,7 +286,7 @@ function submit(k){
 }
 for(const [k,f] of Object.entries(forms)){
  $(f.button).onclick=()=>submit(k);
- f.fields.forEach(id=>{if($(id).tagName==='INPUT')$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(k)}})});
+ f.fields.forEach(id=>{if(!f.noEnter&&$(id).tagName==='INPUT')$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(k)}})});
 }
 window.editItem=(k,i)=>{stopEdit();const b=$(forms[k].button);editing={k,id:data[k][i].id,label:b.textContent};forms[k].fill(data[k][i]);b.textContent='Speichern';const first=$(forms[k].fields[0]);first.scrollIntoView({block:'center'});first.focus()};
 function notify(text,undo){$('snackText').textContent=text;$('undo').hidden=!undo;$('snack').hidden=false;clearTimeout(snackTimer);snackTimer=setTimeout(()=>$('snack').hidden=true,undo?6000:3000)}
@@ -314,7 +321,7 @@ function render(){
  }).join('');
  renderCalendar();
  const upcoming=occurrences(today(),addDays(today(),366));
- $('noteList').innerHTML=data.notes.length?data.notes.map((x,i)=>`<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b><div class="muted note">${esc(x.body)}</div></span>${actions('notes',i)}</div>`).reverse().join(''):empty('Noch keine Notizen gespeichert.');
+ renderNotes();
  const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${labelHtml(x)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
  const open=data.tasks.filter(x=>!x.done).slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.text)}</span><span class="pill">${who(x)}</span></div>`);
  $('homeTasks').innerHTML=[...next,...open].join('')||empty('Nichts geplant.');
@@ -371,13 +378,13 @@ $('newRecipe').onclick=()=>openForm(null);
 $('cancelRecipe').onclick=()=>openRecipe(formId);
 function newCategory(){
  const name=(prompt('Name der Kategorie')||'').trim();if(!name)return null;
- let c=data.categories.find(x=>x.name.toLowerCase()===name.toLowerCase());
+ let c=data.categories.find(x=>x.scope!=='notes'&&x.name.toLowerCase()===name.toLowerCase());
  if(!c){c={name};data.categories.push(c);save('categories')}
  return c.id;
 }
 $('renameCategory').onclick=()=>{const c=data.categories.find(x=>x.id===activeCategory);if(!c)return;const name=(prompt('Neuer Name',c.name)||'').trim();if(name){c.name=name;save('categories');render()}};
 $('deleteCategory').onclick=()=>{const i=data.categories.findIndex(x=>x.id===activeCategory);if(i<0||!confirm(`Kategorie „${data.categories[i].name}“ löschen? Die Rezepte bleiben erhalten.`))return;data.categories.splice(i,1);activeCategory=null;save('categories');render()};
-const sortedCategories=()=>[...data.categories].sort((a,b)=>a.name.localeCompare(b.name,'de'));
+const sortedCategories=()=>data.categories.filter(c=>c.scope!=='notes').sort((a,b)=>a.name.localeCompare(b.name,'de'));
 function chip(label,on,click){const b=document.createElement('button');b.type='button';b.className='chip'+(on?' on':'');b.setAttribute('aria-pressed',on);b.textContent=label;b.onclick=click;return b}
 function renderFormCategories(){
  $('formCategories').replaceChildren(...sortedCategories().map(c=>chip(c.name,formSelected.has(c.id),()=>{formSelected.has(c.id)?formSelected.delete(c.id):formSelected.add(c.id);renderFormCategories()})),
@@ -617,6 +624,40 @@ $('eventForm').onsubmit=e=>{
 };
 $('eventCancel').onclick=()=>$('eventDialog').close();
 $('eventDelete').onclick=()=>{$('eventDialog').close();const i=data.events.findIndex(y=>y.id===eventId);if(i>=0)removeItem('events',i)};
+// ---------- Notizen ----------
+var noteFilter='',noteFormCat='';
+const noteCats=()=>data.categories.filter(c=>c.scope==='notes').sort((a,b)=>a.name.localeCompare(b.name,'de'));
+function newNoteCat(){
+ const name=(prompt('Name der Kategorie')||'').trim();if(!name)return null;
+ let c=noteCats().find(x=>x.name.toLowerCase()===name.toLowerCase());
+ if(!c){c={name,scope:'notes'};data.categories.push(c);save('categories')}
+ return c.id;
+}
+function renderNoteFormCats(){
+ $('noteFormCats').replaceChildren(chip('Ohne',!noteFormCat,()=>{noteFormCat='';renderNoteFormCats()}),
+  ...noteCats().map(c=>chip(c.name,c.id===noteFormCat,()=>{noteFormCat=c.id;renderNoteFormCats()})),
+  chip('+ Kategorie',false,()=>{const id=newNoteCat();if(id){noteFormCat=id;renderNoteFormCats()}}));
+}
+function pickNoteFilter(id){noteFilter=id;if(!editing)noteFormCat=id;render()}
+function renderNotes(){
+ const cats=noteCats(),has=id=>cats.some(c=>c.id===id);
+ if(noteFilter&&!has(noteFilter))noteFilter='';
+ if(noteFormCat&&!has(noteFormCat))noteFormCat='';
+ $('noteBar').replaceChildren(chip('Alle',!noteFilter,()=>pickNoteFilter('')),
+  ...cats.map(c=>chip(c.name,c.id===noteFilter,()=>pickNoteFilter(c.id))),
+  chip('+ Kategorie',false,()=>{const id=newNoteCat();if(id)pickNoteFilter(id)}));
+ $('noteCatActions').hidden=!noteFilter;
+ renderNoteFormCats();
+ const list=data.notes.map((x,i)=>{
+  if(noteFilter&&x.category!==noteFilter)return '';
+  const cat=cats.find(c=>c.id===x.category),points=(x.points||[]).map(p=>`<li>${esc(p)}</li>`).join('');
+  return `<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b>${cat?` <span class="pill">${esc(cat.name)}</span>`:''}${points?`<ul class="points">${points}</ul>`:''}<div class="muted note">${esc(x.body||'')}</div></span><button class="secondary" aria-label="Bearbeiten" onclick="editItem('notes',${i})">✎</button><button class="secondary" aria-label="Entfernen" onclick="removeNote(${i})">×</button></div>`;
+ }).filter(Boolean).reverse();
+ $('noteList').innerHTML=list.join('')||empty('Noch keine Notizen hier.');
+}
+window.removeNote=i=>{if(confirm(`Notiz „${data.notes[i].title||'Ohne Titel'}“ wirklich löschen?`))removeItem('notes',i)};
+$('renameNoteCat').onclick=()=>{const c=data.categories.find(x=>x.id===noteFilter);if(!c)return;const name=(prompt('Neuer Name',c.name)||'').trim();if(name){c.name=name;save('categories');render()}};
+$('deleteNoteCat').onclick=()=>{const i=data.categories.findIndex(x=>x.id===noteFilter);if(i<0||!confirm(`Kategorie „${data.categories[i].name}“ löschen? Die Notizen bleiben erhalten.`))return;data.categories.splice(i,1);noteFilter='';noteFormCat='';save('categories');render()};
 // ---------- Abgleich ----------
 let syncing=false,again=false,signedOutNote='';
 const status=t=>$('syncStatus').textContent=t;
