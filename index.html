@@ -63,6 +63,15 @@
     .detail{overflow-wrap:anywhere}.detail h3{font-size:16px;margin:0 0 8px}.detail .center{text-align:center}
     .pick{display:flex;gap:11px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.pick span{flex:1;min-width:0}.pick .check{flex:none}
     .sub{font-weight:650;padding:10px 0 2px}button:disabled{opacity:.5;cursor:default}
+    .goods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(min-width:600px){.goods{grid-template-columns:repeat(5,minmax(0,1fr))}}
+    #suggestions:not(:empty){margin-top:10px}#shoppingList .empty{grid-column:1/-1}
+    .good{position:relative;display:flex}
+    .good>.main{flex:1;min-width:0;min-height:108px;border:0;border-radius:14px;background:var(--accent);color:#fff;padding:22px 6px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow-wrap:anywhere;hyphens:auto;line-height:1.2}
+    .good .ico{font-size:30px;line-height:1.2}.good b{font-size:13px;max-width:100%}.good small{font-size:11px;opacity:.85;max-width:100%}
+    .good.used>.main{background:#dfe3dc;color:var(--ink)}.good.cat>.main{background:#fff;border:1px solid var(--line);color:var(--ink)}
+    .good>.more{position:absolute;top:2px;right:2px;border:0;background:transparent;color:#fff;font-size:15px;padding:5px 9px}.good.used>.more{color:var(--ink)}
+    #catalog details{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:0 10px;margin-bottom:8px}#catalog summary{color:var(--ink);font-weight:650;padding:13px 4px}#catalog .goods{padding-bottom:10px}
+    dialog{border:0;border-radius:20px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:rgba(0,0,0,.4)}dialog label{display:block;margin:8px 0 3px}dialog .addrow{justify-content:flex-end;flex-wrap:wrap}
   </style>
 </head>
 <body>
@@ -131,9 +140,13 @@
     </section>
 
     <section class="page" id="shopping">
-      <div class="section-head"><h2>Einkaufsliste</h2><span class="muted" id="shoppingCount"></span></div>
-      <div class="panel"><div class="addrow" style="margin-top:0"><input id="shoppingInput" placeholder="Was braucht ihr?"><button class="primary" id="addShopping">Hinzufügen</button></div><div id="shoppingList"></div></div>
-      <p class="hint">Zutaten könnt ihr direkt aus euren Rezepten übernehmen.</p>
+      <div class="addrow"><input id="shoppingInput" placeholder="Was braucht ihr? z. B. 500 g Nudeln" aria-label="Artikel suchen oder hinzufügen" autocomplete="off"><button class="primary" id="addShopping">+</button></div>
+      <div id="suggestions" class="goods"></div>
+      <div class="section-head"><h2>Einkaufen</h2><span class="muted" id="shoppingCount"></span></div>
+      <div class="goods" id="shoppingList"></div>
+      <div id="recentBlock"><div class="section-head"><h2>Zuletzt verwendet</h2></div><div class="goods" id="recentList"></div></div>
+      <div class="section-head"><h2>Katalog</h2></div>
+      <div id="catalog"></div>
     </section>
 
     <section class="page" id="tasks">
@@ -169,6 +182,14 @@
   <button data-go="notes"><strong>✎</strong>Notizen</button>
 </div></nav>
 
+<dialog id="goodDialog">
+  <form method="dialog" id="goodForm">
+    <label class="muted" for="goodName">Artikel</label><input id="goodName">
+    <label class="muted" for="goodDetail">Menge / Hinweis</label><input id="goodDetail" placeholder="z. B. 2 Packungen, Bio">
+    <div class="addrow"><button type="button" class="secondary" id="goodDelete">Entfernen</button><button type="button" class="secondary" id="goodCancel">Abbrechen</button><button class="primary">Speichern</button></div>
+  </form>
+</dialog>
+
 <div class="snack" id="snack" role="status" hidden><span id="snackText"></span><button class="secondary" id="undo">Rückgängig</button></div>
 
 <script>
@@ -199,7 +220,6 @@ function save(k){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const forms={
- shopping:{button:'addShopping',fields:['shoppingInput'],read:()=>{const text=val('shoppingInput');return text?{text,done:false}:null},fill:x=>{$('shoppingInput').value=x.text}},
  tasks:{button:'addTask',fields:['taskInput'],read:()=>{const text=val('taskInput');return text?{text,done:false}:null},fill:x=>{$('taskInput').value=x.text}},
  events:{button:'addEvent',fields:['eventName','eventTime'],read:()=>{const name=val('eventName'),date=val('eventDate');return name&&date?{name,date,time:val('eventTime')}:null},fill:x=>{$('eventName').value=x.name;$('eventDate').value=x.date;$('eventTime').value=x.time||''}},
  notes:{button:'addNote',fields:['noteTitle','noteBody'],read:()=>{const body=val('noteBody');return body?{title:val('noteTitle'),body}:null},fill:x=>{$('noteTitle').value=x.title||'';$('noteBody').value=x.body}}
@@ -227,9 +247,7 @@ window.toShopping=(id,chosen)=>{
  for(const line of (data.recipes.find(x=>x.id===id)?.ingredients||[]).filter(z=>!chosen||chosen.has(z))){
   const text=line.replace(/^[-•*]\s*/,'');
   if(!text||text.endsWith(':'))continue;
-  const same=data.shopping.filter(x=>x.text.toLowerCase()===text.toLowerCase());
-  if(same.some(x=>!x.done))continue;
-  if(same.length)same[0].done=false;else data.shopping.push({text,done:false});
+  if(!addGood(text))continue;
   added++;
  }
  save('shopping');render();
@@ -246,8 +264,7 @@ const checklist=(k,none)=>data[k].length?data[k].map((x,i)=>`<div class="item"><
 const eventRow=x=>`<div class="item"><span class="txt"><b>${esc(x.name)}</b><br><span class="muted">${esc(niceDate(x.date))}${x.time?' · '+esc(x.time)+' Uhr':''}</span></span>${actions('events',data.events.indexOf(x))}</div>`;
 function render(){
  renderRecipes();
- $('shoppingCount').textContent=data.shopping.filter(x=>!x.done).length+' offen';
- $('shoppingList').innerHTML=checklist('shopping','Eure Liste ist noch leer.');
+ renderShopping();
  $('taskCount').textContent=data.tasks.filter(x=>!x.done).length+' offen';
  $('taskList').innerHTML=checklist('tasks','Keine Aufgaben. Sehr gut!');
  const sorted=[...data.events].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
@@ -362,6 +379,73 @@ function renderRecipes(){
  update();
  on('delete',()=>{if(!confirm(`Rezept „${x.name}“ wirklich löschen?`))return;recipeId=null;recipeArea();removeItem('recipes',data.recipes.indexOf(x))});
  fillPhotos(d);
+}
+// ---------- Einkaufsliste ----------
+const CATALOG={
+ 'Obst & Gemüse':'Äpfel 🍎,Bananen 🍌,Zitronen 🍋,Beeren 🍓,Trauben 🍇,Tomaten 🍅,Gurke 🥒,Paprika 🫑,Zucchini 🥒,Karotten 🥕,Kartoffeln 🥔,Zwiebeln 🧅,Knoblauch 🧄,Salat 🥬,Brokkoli 🥦,Champignons 🍄,Avocado 🥑',
+ 'Brot & Gebäck':'Brot 🍞,Brötchen 🥖,Toast 🍞,Croissants 🥐,Wraps 🫓',
+ 'Milch & Käse':'Milch 🥛,Butter 🧈,Eier 🥚,Käse 🧀,Joghurt 🥣,Quark 🥣,Sahne 🥛,Frischkäse 🧀,Mozzarella 🧀',
+ 'Fleisch & Fisch':'Hähnchen 🍗,Hackfleisch 🥩,Aufschnitt 🥓,Würstchen 🌭,Fisch 🐟',
+ 'Vorräte':'Nudeln 🍝,Reis 🍚,Mehl 🌾,Zucker 🍬,Salz 🧂,Pfeffer 🧂,Öl 🫒,Essig 🍶,Haferflocken 🥣,Müsli 🥣,Honig 🍯,Marmelade 🍓,Konserven 🥫,Gewürze 🌿',
+ 'Getränke':'Wasser 💧,Saft 🧃,Kaffee ☕,Tee 🍵,Bier 🍺,Wein 🍷',
+ 'Haushalt & Drogerie':'Toilettenpapier 🧻,Küchenrolle 🧻,Spülmittel 🧴,Waschmittel 🧺,Müllbeutel 🗑️,Zahnpasta 🪥,Duschgel 🧴,Shampoo 🧴,Seife 🧼'
+};
+const catalog=Object.entries(CATALOG).map(([title,list])=>[title,list.split(',').map(e=>{const i=e.lastIndexOf(' ');return {name:e.slice(0,i),icon:e.slice(i+1)}})]);
+const allGoods=catalog.flatMap(c=>c[1]);
+function icon(name){
+ const n=name.toLowerCase();
+ const hit=allGoods.find(g=>g.name.toLowerCase()===n)||allGoods.filter(g=>g.name.length>=4&&n.includes(g.name.toLowerCase())).sort((a,b)=>b.name.length-a.name.length)[0];
+ return hit?hit.icon:[...name][0].toUpperCase();
+}
+const AMOUNT=/^(\d+(?:[.,\/]\d+)?\s*(?:(?:kg|mg|g|ml|cl|l|EL|TL|Stk\.?|Stück|Packungen|Packung|Pck\.?|Dosen|Dose|Bund|Prisen|Prise|Flaschen|Flasche|Becher|Gläser|Glas|x)(?![\p{L}]))?)\s+(.+)$/iu;
+function parts(x){if(x.detail!==undefined)return {name:x.text,detail:x.detail};const m=String(x.text).match(AMOUNT);return m?{name:m[2],detail:m[1]}:{name:x.text,detail:''}}
+// Legt einen Artikel auf die Liste. Gibt false zurück, wenn er schon genau so draufsteht.
+function addGood(line){
+ const {name,detail}=parts({text:line.trim()});if(!name)return false;
+ const x=data.shopping.find(y=>parts(y).name.toLowerCase()===name.toLowerCase());
+ if(!x){data.shopping.push({text:name,detail,done:false});return true}
+ const old=parts(x);
+ if(x.done){Object.assign(x,{text:old.name,detail,done:false});return true}
+ if(!detail||old.detail.split(' + ').includes(detail))return false;
+ Object.assign(x,{text:old.name,detail:old.detail?old.detail+' + '+detail:detail});return true;
+}
+function tile(name,detail,cls,glyph,click,more){
+ const d=document.createElement('div');d.className='good '+cls;
+ const b=document.createElement('button');b.type='button';b.className='main';b.onclick=click;
+ for(const [tag,c,t] of [['span','ico',glyph],['b','',name],['small','',detail]]){if(!t)continue;const e=document.createElement(tag);e.className=c;e.textContent=t;b.append(e)}
+ d.append(b);
+ if(more){const m=document.createElement('button');m.type='button';m.className='more';m.textContent='⋯';m.setAttribute('aria-label',name+' bearbeiten');m.onclick=more;d.append(m)}
+ return d;
+}
+function putOnList(line){const added=addGood(line);if(added){save('shopping');render()}else notify('Steht schon auf der Liste',false)}
+function flip(x){const p=parts(x);Object.assign(x,{text:p.name,detail:x.done?'':p.detail,done:!x.done,used:Date.now()});save('shopping');render()}
+const goodTile=x=>{const p=parts(x);return tile(p.name,x.done?'':p.detail,x.done?'used':'',icon(p.name),()=>flip(x),()=>editGood(x.id))};
+let goodId=null;
+function editGood(id){const x=data.shopping.find(y=>y.id===id);if(!x)return;goodId=id;const p=parts(x);$('goodName').value=p.name;$('goodDetail').value=p.detail;$('goodDialog').showModal()}
+$('goodForm').onsubmit=()=>{const x=data.shopping.find(y=>y.id===goodId),name=val('goodName');if(x&&name){Object.assign(x,{text:name,detail:val('goodDetail')});save('shopping');render()}};
+$('goodCancel').onclick=()=>$('goodDialog').close();
+$('goodDelete').onclick=()=>{$('goodDialog').close();const i=data.shopping.findIndex(y=>y.id===goodId);if(i>=0)removeItem('shopping',i)};
+function addTyped(){const v=val('shoppingInput');if(!v)return;$('shoppingInput').value='';putOnList(v);renderSuggestions()}
+function renderSuggestions(){
+ const q=parts({text:val('shoppingInput')}),n=q.name.toLowerCase();
+ const found=n?allGoods.filter(g=>g.name.toLowerCase().includes(n)).slice(0,6):[];
+ $('suggestions').replaceChildren(...found.map(g=>tile(g.name,q.detail,'cat',g.icon,()=>{$('shoppingInput').value='';putOnList((q.detail?q.detail+' ':'')+g.name);renderSuggestions()})));
+}
+$('addShopping').onclick=addTyped;
+$('shoppingInput').addEventListener('input',renderSuggestions);
+$('shoppingInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addTyped()}});
+function renderShopping(){
+ const open=data.shopping.filter(x=>!x.done),recent=data.shopping.filter(x=>x.done).sort((a,b)=>(b.used||0)-(a.used||0)).slice(0,12);
+ $('shoppingCount').textContent=open.length+' offen';
+ if(open.length)$('shoppingList').replaceChildren(...open.map(goodTile));else $('shoppingList').innerHTML=empty('Eure Liste ist leer.');
+ $('recentList').replaceChildren(...recent.map(goodTile));$('recentBlock').hidden=!recent.length;
+ const openSections=[...$('catalog').querySelectorAll('details[open]')].map(d=>d.dataset.t);
+ $('catalog').replaceChildren(...catalog.map(([title,goods])=>{
+  const d=document.createElement('details');d.dataset.t=title;d.open=openSections.includes(title);
+  const h=document.createElement('summary');h.textContent=title;
+  const g=document.createElement('div');g.className='goods';g.append(...goods.map(x=>tile(x.name,'','cat',x.icon,()=>putOnList(x.name))));
+  d.append(h,g);return d;
+ }));
 }
 // ---------- Abgleich ----------
 let syncing=false,again=false,signedOutNote='';
