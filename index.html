@@ -332,7 +332,7 @@ function render(){
  renderCalendar();
  const upcoming=occurrences(today(),addDays(today(),6));
  renderNotes();
- const next=upcoming.map(x=>`<div class="item"><span class="txt">${labelHtml(x)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
+ const next=upcoming.map(x=>`<div class="item"><span class="txt">${labelHtml(x)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">${x.type==='holiday'?'Feiertag':'Termin'}</span></div>`);
  $('homeTasks').innerHTML=next.join('')||empty('Keine Termine in den nächsten 7 Tagen.');
 }
 // ---------- Rezepte ----------
@@ -511,8 +511,9 @@ function renderShopping(){
 }
 // ---------- Kalender ----------
 const RED='#e93323',GREEN='#3fae5a',DUTY_ICON='data:image/png;base64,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';
-const PICKABLE=['#79c0cc','#0b4df0','#ffff55','#e91eab'];
-const COLORS=[...PICKABLE,RED,GREEN];
+const PINK='#e91eab',HOLIDAY_ICON='data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%277%27%20fill%3D%27%23fff%27/%3E%3Cg%20transform%3D%27rotate%28-16%2016%2016%29%27%3E%3Crect%20x%3D%274%27%20y%3D%277%27%20width%3D%2724%27%20height%3D%2718%27%20rx%3D%274%27%20fill%3D%27none%27%20stroke%3D%27%23d90d0d%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M12%2011h9v3h-5.5v2h4.5v3h-4.5v3H12z%27%20fill%3D%27%23d90d0d%27/%3E%3C/g%3E%3C/svg%3E';
+const PICKABLE=['#79c0cc','#0b4df0','#ffff55'];
+const COLORS=[...PICKABLE,RED,GREEN,PINK];
 const ICONS=['','🩺','🍔','⚠️','🛠️','🏠','🎆','✈️','🎂','🐈','💼'];
 let calView='month',calDate=today(),eventId=null,eventIcon='',eventColor=COLORS[0],eventType='';
 const toDate=iso=>new Date(iso+'T12:00:00');
@@ -525,8 +526,21 @@ const span=x=>niceDate(x.date)+(lastDay(x)!==x.date?' – '+niceDate(lastDay(x))
 const fmt=(iso,o)=>new Intl.DateTimeFormat('de-DE',o).format(toDate(iso));
 function el(tag,cls,text,click){const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;if(click){e.type='button';e.onclick=click}return e}
 function paint(e,x){const c=COLORS.includes(x.color)?x.color:COLORS[0];e.style.background=c;e.style.color=['#0b4df0','#e93323','#e91eab'].includes(c)?'#fff':'#17201a'}
-const iconHtml=i=>i==='@b'?`<img class="bicon" src="${DUTY_ICON}" alt="">`:esc(i||'');
+const iconHtml=i=>i==='@b'||i==='@f'?`<img class="bicon" src="${i==='@b'?DUTY_ICON:HOLIDAY_ICON}" alt="">`:esc(i||'');
 const labelHtml=x=>(x.icon?iconHtml(x.icon)+' ':'')+esc(x.name);
+// Gesetzliche Feiertage in Baden-Württemberg, für jedes Jahr berechnet.
+function easter(y){
+ const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30;
+ const l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+ return `${y}-0${Math.floor(n/31)}-${String(n%31+1).padStart(2,'0')}`;
+}
+function holidays(y){
+ const e=easter(y);
+ return [[y+'-01-01','Neujahr'],[y+'-01-06','Heilige Drei Könige'],[addDays(e,-2),'Karfreitag'],[addDays(e,1),'Ostermontag'],[y+'-05-01','Tag der Arbeit'],
+  [addDays(e,39),'Christi Himmelfahrt'],[addDays(e,50),'Pfingstmontag'],[addDays(e,60),'Fronleichnam'],[y+'-10-03','Tag der Deutschen Einheit'],
+  [y+'-11-01','Allerheiligen'],[y+'-12-25','1. Weihnachtstag'],[y+'-12-26','2. Weihnachtstag']]
+  .map(([date,name])=>({date,name,end:'',time:'',icon:'@f',color:PINK,type:'holiday'}));
+}
 // Alle Termine zwischen zwei Tagen, Geburtstage einmal pro Jahr.
 function occurrences(from,to){
  const list=[];
@@ -537,6 +551,7 @@ function occurrences(from,to){
    if(date>=from&&date<=to)list.push({...x,date,end:''});
   }
  }
+ for(let y=+from.slice(0,4);y<=+to.slice(0,4);y++)list.push(...holidays(y).filter(h=>h.date>=from&&h.date<=to));
  return list.sort(byStart);
 }
 const openDay=iso=>{calDate=iso;calView='day';renderCalendar()};
@@ -565,7 +580,7 @@ function dayList(iso,heading){
  if(heading)box.append(el('h3',iso===today()?'today':'',fmt(iso,{weekday:'long',day:'numeric',month:'long'})));
  const list=occurrences(iso,iso);
  for(const x of list){
-  const b=el('button','row','',()=>editEvent(x.id));paint(b,x);
+  const b=el('button','row','',x.type==='holiday'?null:()=>editEvent(x.id));paint(b,x);
   const t=el('span','');t.innerHTML=labelHtml(x)+(lastDay(x)!==x.date?esc(` (${niceDate(x.date)} – ${niceDate(lastDay(x))})`):'');
   b.append(el('b','',x.time||''),t);
   box.append(b);
@@ -606,7 +621,7 @@ function renderChoices(){
  $('typeBirthday').classList.toggle('on',eventType==='birthday');$('typeDuty').classList.toggle('on',eventType==='duty');
  $('endBox').hidden=eventType==='birthday';
  $('eventIcons').replaceChildren(...ICONS.map(i=>{const b=el('button','chip'+(i===eventIcon?' on':''),i||'ohne',()=>{eventIcon=i;eventType='';renderChoices()});return b}));
- $('eventColors').replaceChildren(...PICKABLE.map((c,i)=>{const b=el('button','swatch'+(c===eventColor?' on':''),'',()=>{eventColor=c;eventType='';renderChoices()});b.style.background=c;b.setAttribute('aria-label',['Türkis','Blau','Gelb','Pink'][i]);return b}));
+ $('eventColors').replaceChildren(...PICKABLE.map((c,i)=>{const b=el('button','swatch'+(c===eventColor?' on':''),'',()=>{eventColor=c;eventType='';renderChoices()});b.style.background=c;b.setAttribute('aria-label',['Türkis','Blau','Gelb'][i]);return b}));
 }
 const dutyEnd=()=>{if(eventType==='duty'&&$('eventDate').value)$('eventEnd').value=addDays($('eventDate').value,6)};
 function setType(type){
