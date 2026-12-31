@@ -84,6 +84,7 @@
     .views{display:flex;gap:8px;position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));background:var(--bg);padding:10px 2px;margin-top:8px;z-index:2}
     .views button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;font-weight:650;color:var(--ink)}.views button.on{background:var(--accent);color:#fff}
     #eventDialog{max-height:90vh}#eventForm .chips{margin:4px 0}.swatch{width:34px;height:34px;border-radius:50%;border:3px solid #fff;outline:1px solid var(--line)}.swatch.on{outline:3px solid var(--ink)}
+    .bicon{width:1.35em;height:1.35em;vertical-align:-.3em;border-radius:4px;background:#fff}#typeDuty .bicon{margin-right:5px}
   </style>
 </head>
 <body>
@@ -206,9 +207,10 @@
 <dialog id="eventDialog">
   <form method="dialog" id="eventForm">
     <b id="eventTitle"></b>
+    <div class="chips"><button type="button" class="chip" id="typeBirthday">🎁 Geburtstag</button><button type="button" class="chip" id="typeDuty">Bereitschaft</button></div>
     <label class="muted" for="eventName">Was steht an?</label><input id="eventName" required>
     <label class="muted" for="eventDate">Von</label><input id="eventDate" type="date" required>
-    <label class="muted" for="eventEnd">Bis (nur bei mehreren Tagen)</label><input id="eventEnd" type="date">
+    <div id="endBox"><label class="muted" for="eventEnd">Bis (nur bei mehreren Tagen)</label><input id="eventEnd" type="date"></div>
     <label class="muted" for="eventTime">Uhrzeit</label><input id="eventTime" type="time">
     <label class="muted">Symbol</label><div class="chips" id="eventIcons"></div>
     <label class="muted">Farbe</label><div class="chips" id="eventColors"></div>
@@ -292,9 +294,9 @@ function render(){
  $('taskCount').textContent=data.tasks.filter(x=>!x.done).length+' offen';
  $('taskList').innerHTML=checklist('tasks','Keine Aufgaben. Sehr gut!');
  renderCalendar();
- const upcoming=[...data.events].filter(x=>lastDay(x)>=today()).sort(byStart);
+ const upcoming=occurrences(today(),addDays(today(),366));
  $('noteList').innerHTML=data.notes.length?data.notes.map((x,i)=>`<div class="item" style="align-items:flex-start"><span class="txt"><b>${esc(x.title||'Ohne Titel')}</b><div class="muted note">${esc(x.body)}</div></span>${actions('notes',i)}</div>`).reverse().join(''):empty('Noch keine Notizen gespeichert.');
- const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${x.icon?esc(x.icon)+' ':''}${esc(x.name)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
+ const next=upcoming.slice(0,3).map(x=>`<div class="item"><span class="txt">${labelHtml(x)}<br><span class="muted">${esc(span(x))}</span></span><span class="pill">Termin</span></div>`);
  const open=data.tasks.filter(x=>!x.done).slice(0,3).map(x=>`<div class="item"><span class="txt">${esc(x.text)}</span><span class="pill">Offen</span></div>`);
  $('homeTasks').innerHTML=[...next,...open].join('')||empty('Nichts geplant.');
 }
@@ -471,9 +473,11 @@ function renderShopping(){
  }));
 }
 // ---------- Kalender ----------
-const COLORS=['#79c0cc','#0b4df0','#ffff55','#e93323','#e91eab','#3fae5a'];
-const ICONS=['','🎁','🩺','🍔','⚠️','🛠️','🏠','🎆','✈️','🎂','🐈','💼'];
-let calView='month',calDate=today(),eventId=null,eventIcon='',eventColor=COLORS[0];
+const RED='#e93323',GREEN='#3fae5a',DUTY_ICON='data:image/png;base64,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';
+const PICKABLE=['#79c0cc','#0b4df0','#ffff55','#e91eab'];
+const COLORS=[...PICKABLE,RED,GREEN];
+const ICONS=['','🩺','🍔','⚠️','🛠️','🏠','🎆','✈️','🎂','🐈','💼'];
+let calView='month',calDate=today(),eventId=null,eventIcon='',eventColor=COLORS[0],eventType='';
 const toDate=iso=>new Date(iso+'T12:00:00');
 const toIso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const addDays=(iso,n)=>{const d=toDate(iso);d.setDate(d.getDate()+n);return toIso(d)};
@@ -484,12 +488,25 @@ const span=x=>niceDate(x.date)+(lastDay(x)!==x.date?' – '+niceDate(lastDay(x))
 const fmt=(iso,o)=>new Intl.DateTimeFormat('de-DE',o).format(toDate(iso));
 function el(tag,cls,text,click){const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;if(click){e.type='button';e.onclick=click}return e}
 function paint(e,x){const c=COLORS.includes(x.color)?x.color:COLORS[0];e.style.background=c;e.style.color=['#0b4df0','#e93323','#e91eab'].includes(c)?'#fff':'#17201a'}
-const label=x=>(x.icon?x.icon+' ':'')+x.name;
+const iconHtml=i=>i==='@b'?`<img class="bicon" src="${DUTY_ICON}" alt="">`:esc(i||'');
+const labelHtml=x=>(x.icon?iconHtml(x.icon)+' ':'')+esc(x.name);
+// Alle Termine zwischen zwei Tagen, Geburtstage einmal pro Jahr.
+function occurrences(from,to){
+ const list=[];
+ for(const x of data.events){
+  if(x.type!=='birthday'){if(x.date<=to&&lastDay(x)>=from)list.push(x);continue}
+  for(let y=Math.max(+from.slice(0,4),+x.date.slice(0,4));y<=+to.slice(0,4);y++){
+   let date=y+x.date.slice(4);if(toIso(toDate(date))!==date)date=y+'-02-28';
+   if(date>=from&&date<=to)list.push({...x,date,end:''});
+  }
+ }
+ return list.sort(byStart);
+}
 const openDay=iso=>{calDate=iso;calView='day';renderCalendar()};
 function weekGrid(start,month){
  const days=[...Array(7)].map((_,i)=>addDays(start,i)),end=days[6];
  const lanes=[],bars=[];
- for(const x of data.events.filter(x=>x.date<=end&&lastDay(x)>=start).sort(byStart)){
+ for(const x of occurrences(start,end)){
   const a=days.indexOf(x.date<start?start:x.date),b=days.indexOf(lastDay(x)>end?end:lastDay(x));
   let l=0;while(lanes[l]?.slice(a,b+1).some(Boolean))l++;
   lanes[l]=lanes[l]||Array(7).fill(false);lanes[l].fill(true,a,b+1);bars.push({x,a,b,l});
@@ -503,16 +520,17 @@ function weekGrid(start,month){
   const c=el('button','cell'+(i===6?' last':''),'',()=>openDay(iso));c.style.gridColumn=i+1;c.setAttribute('aria-label',niceDate(iso));
   grid.append(n,c);
  });
- for(const {x,a,b,l} of bars){const e=el('button','ev',label(x),()=>openDay(days[a]));paint(e,x);e.style.gridColumn=(a+1)+'/'+(b+2);e.style.gridRow=l+2;grid.append(e)}
+ for(const {x,a,b,l} of bars){const e=el('button','ev','',()=>openDay(days[a]));e.innerHTML=labelHtml(x);paint(e,x);e.style.gridColumn=(a+1)+'/'+(b+2);e.style.gridRow=l+2;grid.append(e)}
  return grid;
 }
 function dayList(iso,heading){
  const box=el('div','agenda');
  if(heading)box.append(el('h3',iso===today()?'today':'',fmt(iso,{weekday:'long',day:'numeric',month:'long'})));
- const list=data.events.filter(x=>x.date<=iso&&lastDay(x)>=iso).sort(byStart);
+ const list=occurrences(iso,iso);
  for(const x of list){
   const b=el('button','row','',()=>editEvent(x.id));paint(b,x);
-  b.append(el('b','',x.time||''),el('span','',label(x)+(lastDay(x)!==x.date?` (${niceDate(x.date)} – ${niceDate(lastDay(x))})`:'')));
+  const t=el('span','');t.innerHTML=labelHtml(x)+(lastDay(x)!==x.date?esc(` (${niceDate(x.date)} – ${niceDate(lastDay(x))})`):'');
+  b.append(el('b','',x.time||''),t);
   box.append(b);
  }
  if(!list.length)box.append(el('div','empty','Keine Termine.'));
@@ -548,21 +566,35 @@ let touch=null;
 $('calBody').addEventListener('touchstart',e=>touch=[e.touches[0].clientX,e.touches[0].clientY],{passive:true});
 $('calBody').addEventListener('touchend',e=>{if(!touch)return;const x=e.changedTouches[0].clientX-touch[0],y=e.changedTouches[0].clientY-touch[1];touch=null;if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(y))step(x<0?1:-1)});
 function renderChoices(){
- $('eventIcons').replaceChildren(...ICONS.map(i=>{const b=el('button','chip'+(i===eventIcon?' on':''),i||'ohne',()=>{eventIcon=i;renderChoices()});return b}));
- $('eventColors').replaceChildren(...COLORS.map((c,i)=>{const b=el('button','swatch'+(c===eventColor?' on':''),'',()=>{eventColor=c;renderChoices()});b.style.background=c;b.setAttribute('aria-label',['Türkis','Blau','Gelb','Rot','Pink','Grün'][i]);return b}));
+ $('typeBirthday').classList.toggle('on',eventType==='birthday');$('typeDuty').classList.toggle('on',eventType==='duty');
+ $('endBox').hidden=eventType==='birthday';
+ $('eventIcons').replaceChildren(...ICONS.map(i=>{const b=el('button','chip'+(i===eventIcon?' on':''),i||'ohne',()=>{eventIcon=i;eventType='';renderChoices()});return b}));
+ $('eventColors').replaceChildren(...PICKABLE.map((c,i)=>{const b=el('button','swatch'+(c===eventColor?' on':''),'',()=>{eventColor=c;eventType='';renderChoices()});b.style.background=c;b.setAttribute('aria-label',['Türkis','Blau','Gelb','Pink'][i]);return b}));
 }
+const dutyEnd=()=>{if(eventType==='duty'&&$('eventDate').value)$('eventEnd').value=addDays($('eventDate').value,6)};
+function setType(type){
+ const old=eventType;eventType=old===type?'':type;
+ if(eventType==='birthday'){eventColor=GREEN;eventIcon='🎁';$('eventEnd').value=''}
+ else if(eventType==='duty'){eventColor=RED;eventIcon='@b';if(!val('eventName'))$('eventName').value='Bereitschaft';dutyEnd()}
+ else{eventColor=COLORS[0];eventIcon='';$('eventEnd').value=''}
+ if(old==='duty'&&eventType!=='duty'&&val('eventName')==='Bereitschaft')$('eventName').value='';
+ renderChoices();
+}
+$('typeBirthday').onclick=()=>setType('birthday');$('typeDuty').onclick=()=>setType('duty');
+$('typeDuty').innerHTML=iconHtml('@b')+'Bereitschaft';
+$('eventDate').addEventListener('change',dutyEnd);
 function editEvent(id){
  const x=data.events.find(y=>y.id===id)||{};eventId=x.id||null;
  $('eventTitle').textContent=eventId?'Termin bearbeiten':'Neuer Termin';
  $('eventName').value=x.name||'';$('eventDate').value=x.date||(calView==='day'?calDate:today());$('eventEnd').value=x.end||'';$('eventTime').value=x.time||'';
- eventIcon=x.icon||'';eventColor=x.color||COLORS[0];$('eventDelete').hidden=!eventId;renderChoices();$('eventDialog').showModal();
+ eventIcon=x.icon||'';eventColor=x.color||COLORS[0];eventType=x.type||'';$('eventDelete').hidden=!eventId;renderChoices();$('eventDialog').showModal();
 }
 $('newEvent').onclick=()=>editEvent(null);
 $('eventForm').onsubmit=e=>{
  const name=val('eventName'),date=val('eventDate');if(!name||!date){e.preventDefault();return}
  const end=val('eventEnd');let i=data.events.findIndex(y=>y.id===eventId);if(i<0)i=data.events.length;
- data.events[i]={name,date,end:end>date?end:'',time:val('eventTime'),icon:eventIcon,color:eventColor,id:data.events[i]?.id,created:data.events[i]?.created};
- calDate=date;save('events');render();
+ data.events[i]={name,date,type:eventType,end:end>date&&eventType!=='birthday'?end:'',time:val('eventTime'),icon:eventIcon,color:eventColor,id:data.events[i]?.id,created:data.events[i]?.created};
+ if(eventType!=='birthday')calDate=date;save('events');render();
 };
 $('eventCancel').onclick=()=>$('eventDialog').close();
 $('eventDelete').onclick=()=>{$('eventDialog').close();const i=data.events.findIndex(y=>y.id===eventId);if(i>=0)removeItem('events',i)};
